@@ -13,6 +13,13 @@ import Checkout from "./pages/Checkout";
 import { Login, Register, AdminLogin } from "./pages/AuthPages";
 import { MyOrders, OrderConfirmation } from "./pages/Orders";
 import Admin from "./pages/Admin";
+import Profile from "./pages/Profile";
+import MyEmiApplications from "./pages/MyEmiApplications";
+import EmiApplicationTracker from "./pages/EmiApplicationTracker";
+import EmiAdminLogin from "./pages/emi-admin/EmiAdminLogin";
+import EmiDashboard from "./pages/emi-admin/EmiDashboard";
+import EmiApplicationsList from "./pages/emi-admin/EmiApplicationsList";
+import EmiApplicationDetail from "./pages/emi-admin/EmiApplicationDetail";
 
 function Footer() {
   return (
@@ -85,8 +92,73 @@ export default function App() {
           <Route
             path="/admin"
             element={
-              <ProtectedRoute admin>
+              <ProtectedRoute requiredRole="store_admin" loginPath="/admin/login">
                 <Admin />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/profile"
+            element={
+              <ProtectedRoute>
+                <Profile />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/my-emi-applications"
+            element={
+              <ProtectedRoute>
+                <MyEmiApplications />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/my-emi-applications/:id"
+            element={
+              <ProtectedRoute>
+                <EmiApplicationTracker />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route path="/emi-admin/login" element={<EmiAdminLogin />} />
+
+          <Route
+            path="/emi-admin"
+            element={
+              <ProtectedRoute
+                requiredRole="emi_admin"
+                loginPath="/emi-admin/login"
+              >
+                <EmiDashboard />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/emi-admin/applications"
+            element={
+              <ProtectedRoute
+                requiredRole="emi_admin"
+                loginPath="/emi-admin/login"
+              >
+                <EmiApplicationsList />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/emi-admin/applications/:id"
+            element={
+              <ProtectedRoute
+                requiredRole="emi_admin"
+                loginPath="/emi-admin/login"
+              >
+                <EmiApplicationDetail />
               </ProtectedRoute>
             }
           />

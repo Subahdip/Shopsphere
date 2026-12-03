@@ -14,6 +14,9 @@ import {
   saveEmiProfile,
   createEmiOrder,
 } from "../services/api.js";
+import { auth } from "../services/firebase.js";
+import { submitEmiApplication } from "../services/authApi.js";
+import GoogleSignInGate from "../components/GoogleSignInGate.jsx";
 
 export default function EmiPage() {
   const [selectedPlan, setSelectedPlan] = useState(null);
@@ -29,6 +32,9 @@ export default function EmiPage() {
   const [isConfirmingOrder, setIsConfirmingOrder] = useState(false);
 
   const [confirmedOrder, setConfirmedOrder] = useState(null);
+  const [showSignInGate, setShowSignInGate] = useState(false);
+  const [applicationError, setApplicationError] = useState("");
+  const [isRetryingApplication, setIsRetryingApplication] = useState(false);
 
   // Load the user's saved EMI profile.
   useEffect(() => {
@@ -223,8 +229,15 @@ export default function EmiPage() {
       return;
     }
 
+    await auth.authStateReady();
+    if (!auth.currentUser) {
+      setShowSignInGate(true);
+      return;
+    }
+
     setIsConfirmingOrder(true);
     setError("");
+    setApplicationError("");
 
     try {
       const orderPayload = {
@@ -238,6 +251,15 @@ export default function EmiPage() {
 
       const order = await createEmiOrder(orderPayload);
 
+      try {
+        await submitEmiApplication(order.orderId);
+      } catch (appErr) {
+        setApplicationError(
+          appErr.message ||
+            "Order confirmed, but submitting your EMI review application failed."
+        );
+      }
+
       setConfirmedOrder(order);
       setIsConfirmingOrder(false);
       setCurrentView("success");
@@ -246,6 +268,28 @@ export default function EmiPage() {
     } catch (err) {
       setIsConfirmingOrder(false);
       setError(err.message || "Could not confirm order with the server.");
+    }
+  }
+
+  async function handleRetrySubmitApplication() {
+    if (!confirmedOrder?.orderId) return;
+
+    await auth.authStateReady();
+    if (!auth.currentUser) {
+      setShowSignInGate(true);
+      return;
+    }
+
+    setIsRetryingApplication(true);
+    setApplicationError("");
+    try {
+      await submitEmiApplication(confirmedOrder.orderId);
+    } catch (appErr) {
+      setApplicationError(
+        appErr.message || "Could not submit your EMI review application."
+      );
+    } finally {
+      setIsRetryingApplication(false);
     }
   }
 
@@ -323,6 +367,19 @@ export default function EmiPage() {
         }}
       />
 
+      <GoogleSignInGate
+        isOpen={showSignInGate}
+        onClose={() => setShowSignInGate(false)}
+        onSuccess={() => {
+          setShowSignInGate(false);
+          if (confirmedOrder?.orderId) {
+            handleRetrySubmitApplication();
+          } else {
+            handleConfirmOrder();
+          }
+        }}
+      />
+
       <main className="main-content">
         {/* Error notification */}
         {error && (
@@ -360,16 +417,34 @@ export default function EmiPage() {
 
         {/* VIEW 3: SUCCESS PAGE */}
         {currentView === "success" && (
-          <EmiSuccessView
-            order={confirmedOrder}
-            plan={selectedPlan}
-            profile={userProfile}
-            onReset={() => {
-              setSelectedPlan(null);
-              setConfirmedOrder(null);
-              setCurrentView("calculator");
-            }}
-          />
+          <>
+            {applicationError && (
+              <div className="status-card error-message emi-app-retry-banner" role="alert">
+                <span>{applicationError}</span>
+                <button
+                  type="button"
+                  className="secondary-btn"
+                  onClick={handleRetrySubmitApplication}
+                  disabled={isRetryingApplication}
+                >
+                  {isRetryingApplication
+                    ? "Retrying..."
+                    : "Retry submitting application"}
+                </button>
+              </div>
+            )}
+            <EmiSuccessView
+              order={confirmedOrder}
+              plan={selectedPlan}
+              profile={userProfile}
+              onReset={() => {
+                setSelectedPlan(null);
+                setConfirmedOrder(null);
+                setApplicationError("");
+                setCurrentView("calculator");
+              }}
+            />
+          </>
         )}
 
         {/* VIEW 4: EMI CALCULATOR */}

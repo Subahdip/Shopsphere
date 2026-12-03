@@ -155,11 +155,22 @@ export async function protect(req, res, next) {
   }
 }
 
-// 10. Admin-only authorization
-export function adminOnly(req, res, next) {
-  if (!req.user || req.user.role !== "admin") {
+// 10. Store-admin-only authorization
+export function storeAdminOnly(req, res, next) {
+  if (!req.user || req.user.role !== "store_admin") {
     return res.status(403).json({
-      message: "Admin access required.",
+      message: "Store admin access required.",
+    });
+  }
+
+  return next();
+}
+
+// 11. EMI-admin-only authorization
+export function emiAdminOnly(req, res, next) {
+  if (!req.user || req.user.role !== "emi_admin") {
+    return res.status(403).json({
+      message: "EMI admin access required.",
     });
   }
 

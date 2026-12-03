@@ -97,7 +97,11 @@ function CustomerAuth({ mode }) {
   function navigateAfterLogin(user) {
     const destination =
       location.state?.from?.pathname ||
-      (user.role === "admin" ? "/admin" : "/");
+      (user.role === "store_admin"
+        ? "/admin"
+        : user.role === "emi_admin"
+          ? "/emi-admin"
+          : "/");
 
     navigate(destination, { replace: true });
   }
@@ -416,19 +420,20 @@ export function AdminLogin() {
         password,
       });
 
-      // Only backend-confirmed admins can continue
-      if (authenticatedUser.role !== "admin") {
+      // Only backend-confirmed store admins can continue
+      if (authenticatedUser.role !== "store_admin") {
         await logout();
 
         throw new Error(
-          "Access denied. This account is not an administrator."
+          "Access denied. This account is not a Store Administrator."
         );
       }
 
-      navigate(
-        location.state?.from?.pathname || "/admin",
-        { replace: true }
-      );
+      const fromPath = location.state?.from?.pathname;
+      const destination =
+        fromPath && fromPath.startsWith("/admin") ? fromPath : "/admin";
+
+      navigate(destination, { replace: true });
 
     } catch (err) {
       console.error("Admin login failed:", err);
@@ -444,13 +449,13 @@ export function AdminLogin() {
       <div className="auth-card">
 
         <p className="eyebrow">
-          SHOPSPHERE ADMINISTRATION
+          SHOPSPHERE STORE ADMINISTRATION
         </p>
 
-        <h1>Admin Login</h1>
+        <h1>Store Admin Login</h1>
 
         <p className="muted">
-          Sign in with your authorized administrator credentials.
+          Sign in with your authorized Store Administrator credentials.
         </p>
 
         <form
@@ -501,6 +506,13 @@ export function AdminLogin() {
           </button>
 
         </form>
+
+        <p className="auth-switch">
+          EMI Reviewer?{" "}
+          <Link to="/emi-admin/login">
+            Go to EMI Admin Login
+          </Link>
+        </p>
 
         <p className="auth-switch">
           Customer?{" "}

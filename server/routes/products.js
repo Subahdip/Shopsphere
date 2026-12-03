@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import Product from '../models/Product.js';
-import { protect, adminOnly } from '../middleware/auth.js';
+import { protect, storeAdminOnly } from '../middleware/auth.js';
 
 const router = Router();
 router.get('/', async (req, res, next) => {
@@ -23,17 +23,17 @@ router.get('/:id', async (req, res, next) => {
     res.json(product);
   } catch (err) { next(err); }
 });
-router.post('/', protect, adminOnly, async (req, res, next) => {
+router.post('/', protect, storeAdminOnly, async (req, res, next) => {
   try { res.status(201).json(await Product.create(req.body)); } catch (err) { next(err); }
 });
-router.put('/:id', protect, adminOnly, async (req, res, next) => {
+router.put('/:id', protect, storeAdminOnly, async (req, res, next) => {
   try {
     const product = await Product.findByIdAndUpdate(req.params.id, req.body, { new: true, runValidators: true });
     if (!product) return res.status(404).json({ message: 'Product not found.' });
     res.json(product);
   } catch (err) { next(err); }
 });
-router.delete('/:id', protect, adminOnly, async (req, res, next) => {
+router.delete('/:id', protect, storeAdminOnly, async (req, res, next) => {
   try {
     const product = await Product.findByIdAndDelete(req.params.id);
     if (!product) return res.status(404).json({ message: 'Product not found.' });

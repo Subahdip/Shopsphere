@@ -92,6 +92,13 @@ export default function Navbar({
             How it works
           </button>
 
+          <a
+            href={`${import.meta.env.VITE_CLIENT_URL || "http://localhost:5173"}/my-emi-applications`}
+            className="emi-nav-apps-link"
+          >
+            My EMI Applications
+          </a>
+
         </nav>
 
         {/* Right navigation */}

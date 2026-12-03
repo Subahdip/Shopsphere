@@ -2763,3 +2763,151 @@ body {
     gap: 6px;
   }
 }
+
+
+/* EMI review feature */
+.emi-auth-gate-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: rgba(21, 33, 59, 0.52);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.emi-auth-gate-modal {
+  position: relative;
+  width: min(460px, 100%);
+  background: #fff;
+  border: 1px solid #dde4f0;
+  border-radius: 16px;
+  padding: 32px 28px;
+  box-shadow: 0 20px 50px rgba(21, 33, 59, 0.18);
+}
+
+.emi-auth-gate-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid #dde4f0;
+  background: #fff;
+  color: #15213b;
+  display: grid;
+  place-items: center;
+}
+
+.emi-auth-gate-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: #e6ebff;
+  color: #3b4cca;
+  display: grid;
+  place-items: center;
+  margin-bottom: 16px;
+}
+
+.emi-auth-gate-modal h2 {
+  margin: 0 0 10px;
+  font-size: 22px;
+  font-weight: 800;
+  color: #15213b;
+}
+
+.emi-auth-gate-error {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #fdf0ee;
+  border: 1px solid #f4cbc5;
+  color: #a33930;
+  font-size: 13px;
+}
+
+.emi-auth-gate-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.emi-auth-gate-actions .primary-button {
+  margin-top: 0;
+}
+
+.emi-app-retry-banner {
+  margin-bottom: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.emi-auth-gate-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.emi-auth-gate-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #15213b;
+}
+
+.emi-auth-gate-form input {
+  width: 100%;
+  min-height: 42px;
+  padding: 10px 12px;
+  border: 1px solid #d3dcef;
+  border-radius: 10px;
+  background: #f8faff;
+  font-size: 13px;
+}
+
+.emi-auth-gate-form .primary-button {
+  margin-top: 4px;
+}
+
+.emi-auth-gate-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 16px 0 12px;
+  color: #6b7893;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.emi-auth-gate-divider::before,
+.emi-auth-gate-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: #dde4f0;
+}
+
+.emi-nav-apps-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  border: 1px solid #cfd8ea;
+  border-radius: 999px;
+  background: #f4f7ff;
+  color: #3b4cca;
+  font-weight: 700;
+}
+
+.emi-nav-apps-link:hover {
+  background: #e6ebff;
+}

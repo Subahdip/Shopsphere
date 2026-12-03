@@ -114,6 +114,13 @@ export default function EmiSuccessView({
           >
             <span>Plan Another Purchase</span>
           </button>
+
+          <a
+            href={`${import.meta.env.VITE_CLIENT_URL || "http://localhost:5173"}/my-emi-applications`}
+            className="secondary-btn btn-lg"
+          >
+            <span>View my applications</span>
+          </a>
         </div>
       </div>
     </div>

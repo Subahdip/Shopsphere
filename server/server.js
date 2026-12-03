@@ -8,8 +8,11 @@ import authRoutes from './routes/auth.js';
 import productRoutes from './routes/products.js';
 import orderRoutes from './routes/orders.js';
 import emiRoutes from './routes/emi.js';
+import emiApplicationRoutes from './routes/emiApplications.js';
+import adminEmiApplicationRoutes from './routes/adminEmiApplications.js';
 
 const app = express();
+app.set('trust proxy', 1);
 const allowedOrigins = [
   process.env.CLIENT_URL || 'http://localhost:5173',
   'http://localhost:5173',
@@ -34,6 +37,8 @@ app.use('/api/auth', authRoutes);
 app.use('/api/products', productRoutes);
 app.use('/api/orders', orderRoutes);
 app.use('/api/emi', emiRoutes);
+app.use('/api/emi-applications', emiApplicationRoutes);
+app.use('/api/admin/emi-applications', adminEmiApplicationRoutes);
 app.use((req, res) => res.status(404).json({ message: `Route not found: ${req.method} ${req.originalUrl}` }));
 app.use((err, _req, res, _next) => {
   console.error(err);

@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import Order from '../models/Order.js';
 import Product from '../models/Product.js';
-import { protect, adminOnly } from '../middleware/auth.js';
+import { protect, storeAdminOnly } from '../middleware/auth.js';
 
 const router = Router();
 router.post('/', protect, async (req, res, next) => {
@@ -32,10 +32,10 @@ router.post('/', protect, async (req, res, next) => {
 router.get('/my', protect, async (req, res, next) => {
   try { res.json(await Order.find({ user: req.user._id }).sort({ createdAt: -1 })); } catch (err) { next(err); }
 });
-router.get('/', protect, adminOnly, async (req, res, next) => {
+router.get('/', protect, storeAdminOnly, async (req, res, next) => {
   try { res.json(await Order.find().populate('user', 'name email').sort({ createdAt: -1 })); } catch (err) { next(err); }
 });
-router.patch('/:id/status', protect, adminOnly, async (req, res, next) => {
+router.patch('/:id/status', protect, storeAdminOnly, async (req, res, next) => {
   try {
     const allowed = ['Placed', 'Processing', 'Shipped', 'Delivered', 'Cancelled'];
     if (!allowed.includes(req.body.status)) return res.status(400).json({ message: 'Invalid order status.' });

@@ -30,3 +30,11 @@ build/
 Thumbs.db
 .vscode/
 .idea/
+
+
+# Private EMI application documents
+private-uploads/
+
+# Firebase service account credentials
+firebase-service-account.json
+*firebase-adminsdk*.json
