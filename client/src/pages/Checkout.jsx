@@ -109,7 +109,9 @@ export default function Checkout() {
     }
 
     try {
-      const emiUrl = new URL("http://localhost:5174/");
+      const emiUrl = new URL(
+        import.meta.env.VITE_EMI_URL || "https://shopshere-uedt.vercel.app/"
+      );
 
       // Send the complete cart to the EMI frontend
       emiUrl.searchParams.set("cart", JSON.stringify(cartData));

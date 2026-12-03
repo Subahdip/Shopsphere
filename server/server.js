@@ -14,7 +14,10 @@ import adminEmiApplicationRoutes from './routes/adminEmiApplications.js';
 const app = express();
 app.set('trust proxy', 1);
 const allowedOrigins = [
-  process.env.CLIENT_URL || 'http://localhost:5173',
+  process.env.CLIENT_URL || 'https://shopshere-pi.vercel.app',
+  process.env.EMI_URL || 'https://shopshere-uedt.vercel.app',
+  'https://shopshere-pi.vercel.app',
+  'https://shopshere-uedt.vercel.app',
   'http://localhost:5173',
   'http://localhost:5174',
 ];

@@ -470,7 +470,9 @@ export default function EmiPage() {
               <div className="status-card error-message">
                 <h3>Unable to load your cart</h3>
                 <p>{cartData.error}</p>
-                <a href="http://localhost:5173/cart">
+                <a
+                  href={`${import.meta.env.VITE_CLIENT_URL || "https://shopshere-pi.vercel.app"}/cart`}
+                >
                   Return to ShopSphere
                 </a>
               </div>
@@ -567,7 +569,9 @@ export default function EmiPage() {
                 <p>
                   Please return to ShopSphere and select Buy with EMI.
                 </p>
-                <a href="http://localhost:5173/cart">
+                <a
+                  href={`${import.meta.env.VITE_CLIENT_URL || "https://shopshere-pi.vercel.app"}/cart`}
+                >
                   Return to ShopSphere
                 </a>
               </div>

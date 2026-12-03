@@ -38,7 +38,8 @@ export default function MyEmiApplications() {
     load(page);
   }, [page]);
 
-  const emiUrl = import.meta.env.VITE_EMI_URL || "http://localhost:5174";
+  const emiUrl =
+    import.meta.env.VITE_EMI_URL || "https://shopshere-uedt.vercel.app";
 
   return (
     <main className="container page-section emi-tracker-page">

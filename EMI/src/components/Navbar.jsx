@@ -44,7 +44,7 @@ export default function Navbar({
     if (window.history.length > 1) {
       window.history.back();
     } else {
-      window.location.href = "http://localhost:5173/cart";
+      window.location.href = `${import.meta.env.VITE_CLIENT_URL || "https://shopshere-pi.vercel.app"}/cart`;
     }
   };
 
@@ -93,7 +93,7 @@ export default function Navbar({
           </button>
 
           <a
-            href={`${import.meta.env.VITE_CLIENT_URL || "http://localhost:5173"}/my-emi-applications`}
+            href={`${import.meta.env.VITE_CLIENT_URL || "https://shopshere-pi.vercel.app"}/my-emi-applications`}
             className="emi-nav-apps-link"
           >
             My EMI Applications

@@ -100,7 +100,7 @@ export default function EmiSuccessView({
         {/* Buttons */}
         <div className="success-action-buttons">
           <a
-            href="http://localhost:5173/"
+            href={`${import.meta.env.VITE_CLIENT_URL || "https://shopshere-pi.vercel.app"}/`}
             className="primary-btn btn-lg return-shop-btn"
           >
             <ShoppingBag size={18} />
@@ -116,7 +116,7 @@ export default function EmiSuccessView({
           </button>
 
           <a
-            href={`${import.meta.env.VITE_CLIENT_URL || "http://localhost:5173"}/my-emi-applications`}
+            href={`${import.meta.env.VITE_CLIENT_URL || "https://shopshere-pi.vercel.app"}/my-emi-applications`}
             className="secondary-btn btn-lg"
           >
             <span>View my applications</span>
