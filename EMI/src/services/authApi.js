@@ -2,8 +2,10 @@ import {
   GoogleAuthProvider,
   signInWithEmailAndPassword,
   signInWithPopup,
+  signOut,
 } from "firebase/auth";
 import { auth } from "./firebase.js";
+import { clearEmiSessionCache } from "./api.js";
 
 const API_URL = (
   import.meta.env.VITE_API_URL || "http://localhost:5000/api"
@@ -42,6 +44,11 @@ export async function signInWithEmailPassword({ email, password }) {
     password
   );
   return syncFirebaseSession(result.user);
+}
+
+export async function signOutEmi() {
+  await signOut(auth);
+  clearEmiSessionCache();
 }
 
 export async function submitEmiApplication(emiOrderId) {

@@ -4,10 +4,15 @@ import {
   ArrowLeft,
   UserCheck,
   User,
+  LogOut,
+  LogIn,
 } from "lucide-react";
 
 export default function Navbar({
   userProfile = null,
+  authUser = null,
+  onSignIn,
+  onSignOut,
   onOpenDetails,
   onNavigateHome,
   onNavigateCalculator,
@@ -141,6 +146,29 @@ export default function Navbar({
               </>
             )}
           </button>
+
+          {/* Auth status / Switch account */}
+          {authUser ? (
+            <button
+              type="button"
+              className="emi-auth-nav-btn"
+              onClick={onSignOut}
+              title={`Signed in as ${authUser.email || "user"} — Sign out`}
+            >
+              <span>{authUser.displayName?.split(" ")[0] || authUser.email?.split("@")[0] || "Account"}</span>
+              <LogOut size={14} strokeWidth={1.8} />
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="emi-auth-nav-btn"
+              onClick={onSignIn}
+              title="Sign in with your ShopSphere account"
+            >
+              <LogIn size={14} strokeWidth={1.8} />
+              <span>Sign in</span>
+            </button>
+          )}
 
           {/* Back */}
           <button

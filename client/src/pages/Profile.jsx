@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import {
   ArrowRight,
   CreditCard,
+  LayoutDashboard,
   Mail,
   Package,
   ShieldCheck,
@@ -20,12 +21,17 @@ export default function Profile() {
     firebaseUser?.displayName ||
     (user?.email ? user.email.split("@")[0] : "ShopSphere Member");
   const email = user?.email || firebaseUser?.email || "Not available";
+  const isAdmin = ["store_admin", "emi_admin", "admin"].includes(user?.role);
+  const adminDashboardPath =
+    user?.role === "emi_admin" ? "/emi-admin" : "/admin";
   const roleLabel =
     user?.role === "store_admin"
       ? "Store Administrator"
       : user?.role === "emi_admin"
         ? "EMI Administrator"
-        : "Verified Customer";
+        : user?.role === "admin"
+          ? "Administrator"
+          : "Verified Customer";
 
   return (
     <main className="container page-section profile-page">
@@ -36,8 +42,9 @@ export default function Profile() {
             Account Profile<span>.</span>
           </h1>
           <p className="muted">
-            View your registered ShopSphere account details and jump to your
-            orders or EMI applications.
+            {isAdmin
+              ? "View your registered ShopSphere administrator details and jump back to your dashboard."
+              : "View your registered ShopSphere account details and jump to your orders or EMI applications."}
           </p>
         </div>
 
@@ -81,31 +88,52 @@ export default function Profile() {
         <section className="summary-card profile-links-card">
           <h2>Quick Links</h2>
           <p className="muted">
-            Access your purchase history or track submitted EMI applications.
+            {isAdmin
+              ? "Return to your administration workspace."
+              : "Access your purchase history or track submitted EMI applications."}
           </p>
 
           <div className="profile-quick-links">
-            <Link to="/orders" className="profile-quick-link">
-              <span className="profile-quick-link-copy">
-                <Package size={18} />
-                <span>
-                  <strong>Orders</strong>
-                  <small>Track purchases and delivery status</small>
+            {isAdmin ? (
+              <Link to={adminDashboardPath} className="profile-quick-link">
+                <span className="profile-quick-link-copy">
+                  <LayoutDashboard size={18} />
+                  <span>
+                    <strong>Admin Dashboard</strong>
+                    <small>
+                      {user?.role === "emi_admin"
+                        ? "Review EMI applications and KYC documents"
+                        : "Manage store products and customer orders"}
+                    </small>
+                  </span>
                 </span>
-              </span>
-              <ArrowRight size={16} />
-            </Link>
+                <ArrowRight size={16} />
+              </Link>
+            ) : (
+              <>
+                <Link to="/orders" className="profile-quick-link">
+                  <span className="profile-quick-link-copy">
+                    <Package size={18} />
+                    <span>
+                      <strong>Orders</strong>
+                      <small>Track purchases and delivery status</small>
+                    </span>
+                  </span>
+                  <ArrowRight size={16} />
+                </Link>
 
-            <Link to="/my-emi-applications" className="profile-quick-link">
-              <span className="profile-quick-link-copy">
-                <CreditCard size={18} />
-                <span>
-                  <strong>My EMIs</strong>
-                  <small>View EMI verification &amp; review updates</small>
-                </span>
-              </span>
-              <ArrowRight size={16} />
-            </Link>
+                <Link to="/my-emi-applications" className="profile-quick-link">
+                  <span className="profile-quick-link-copy">
+                    <CreditCard size={18} />
+                    <span>
+                      <strong>My EMIs</strong>
+                      <small>View EMI verification &amp; review updates</small>
+                    </span>
+                  </span>
+                  <ArrowRight size={16} />
+                </Link>
+              </>
+            )}
           </div>
         </section>
       </div>

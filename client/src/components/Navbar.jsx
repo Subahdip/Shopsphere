@@ -52,6 +52,9 @@ export default function Navbar() {
     user?.name?.trim() ||
     (user?.email ? user.email.split("@")[0] : "") ||
     "Account";
+  const isAdmin = ["store_admin", "emi_admin", "admin"].includes(user?.role);
+  const adminDashboardPath =
+    user?.role === "emi_admin" ? "/emi-admin" : "/admin";
 
   return (
     <header className="site-header">
@@ -103,24 +106,38 @@ export default function Navbar() {
                       <UserRound size={16} />
                       <span>Profile</span>
                     </Link>
-                    <Link
-                      to="/orders"
-                      className="account-dropdown-item"
-                      role="menuitem"
-                      onClick={() => setMenuOpen(false)}
-                    >
-                      <Package size={16} />
-                      <span>Orders</span>
-                    </Link>
-                    <Link
-                      to="/my-emi-applications"
-                      className="account-dropdown-item"
-                      role="menuitem"
-                      onClick={() => setMenuOpen(false)}
-                    >
-                      <CreditCard size={16} />
-                      <span>My EMIs</span>
-                    </Link>
+                    {isAdmin ? (
+                      <Link
+                        to={adminDashboardPath}
+                        className="account-dropdown-item"
+                        role="menuitem"
+                        onClick={() => setMenuOpen(false)}
+                      >
+                        <LayoutDashboard size={16} />
+                        <span>Admin Dashboard</span>
+                      </Link>
+                    ) : (
+                      <>
+                        <Link
+                          to="/orders"
+                          className="account-dropdown-item"
+                          role="menuitem"
+                          onClick={() => setMenuOpen(false)}
+                        >
+                          <Package size={16} />
+                          <span>Orders</span>
+                        </Link>
+                        <Link
+                          to="/my-emi-applications"
+                          className="account-dropdown-item"
+                          role="menuitem"
+                          onClick={() => setMenuOpen(false)}
+                        >
+                          <CreditCard size={16} />
+                          <span>My EMIs</span>
+                        </Link>
+                      </>
+                    )}
                   </div>
                 )}
               </div>

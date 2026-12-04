@@ -91,8 +91,38 @@ function FileUpload({ id, label, required, accept, file, existingUrl, onChange, 
   );
 }
 
+const EMPTY_FORM_DATA = {
+  fullName: "",
+  email: "",
+  phone: "",
+  address: "",
+  city: "",
+  state: "",
+  postalCode: "",
+  pan: "",
+  aadhar: "",
+  bankAccountNo: "",
+  bankIfsc: "",
+  bankName: "",
+  creditScore: 750,
+  // Already-uploaded file URLs (from a saved profile)
+  panFile: "",
+  aadharFile: "",
+  verificationPhoto: "",
+  otherDocType: "",
+  otherDocFile: "",
+};
+
+const EMPTY_FILES = {
+  panFile: null,
+  aadharFile: null,
+  verificationPhoto: null,
+  otherDocFile: null,
+};
+
 export default function DetailsForm({
   initialData,
+  uid = "",
   onSave,
   onCancel,
   isSubmitting = false,
@@ -100,48 +130,44 @@ export default function DetailsForm({
   subtitle = "Please complete your identity and banking verification to continue with your EMI plan.",
   submitLabel = "Save & Proceed to Confirmation",
 }) {
-  const [formData, setFormData] = useState({
-    fullName: "",
-    email: "",
-    phone: "",
-    address: "",
-    city: "",
-    state: "",
-    postalCode: "",
-    pan: "",
-    aadhar: "",
-    bankAccountNo: "",
-    bankIfsc: "",
-    bankName: "",
-    creditScore: 750,
-    // Already-uploaded file URLs (from a saved profile)
-    panFile: "",
-    aadharFile: "",
-    verificationPhoto: "",
-    otherDocType: "",
-    otherDocFile: "",
-  });
+  const draftStorageKey = uid ? `emi_draft_${uid}` : "";
+
+  const [formData, setFormData] = useState(EMPTY_FORM_DATA);
 
   // Newly selected File objects (not yet uploaded)
-  const [files, setFiles] = useState({
-    panFile: null,
-    aadharFile: null,
-    verificationPhoto: null,
-    otherDocFile: null,
-  });
+  const [files, setFiles] = useState(EMPTY_FILES);
 
   const [errors, setErrors] = useState({});
   const [touched, setTouched] = useState({});
 
   useEffect(() => {
     if (initialData) {
-      setFormData((prev) => ({
-        ...prev,
+      setFormData({
+        ...EMPTY_FORM_DATA,
         ...initialData,
         creditScore: initialData.creditScore || 750,
-      }));
+      });
+      setFiles(EMPTY_FILES);
+      setErrors({});
+      setTouched({});
+      return;
     }
-  }, [initialData]);
+
+    let draft = null;
+    if (draftStorageKey) {
+      try {
+        const raw = sessionStorage.getItem(draftStorageKey);
+        if (raw) draft = JSON.parse(raw);
+      } catch {
+        draft = null;
+      }
+    }
+
+    setFormData(draft ? { ...EMPTY_FORM_DATA, ...draft } : EMPTY_FORM_DATA);
+    setFiles(EMPTY_FILES);
+    setErrors({});
+    setTouched({});
+  }, [initialData, draftStorageKey]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -160,10 +186,21 @@ export default function DetailsForm({
       formattedValue = Number(value);
     }
 
-    setFormData((prev) => ({
-      ...prev,
-      [name]: formattedValue,
-    }));
+    setFormData((prev) => {
+      const next = {
+        ...prev,
+        [name]: formattedValue,
+      };
+      if (draftStorageKey && !initialData) {
+        try {
+          const { panFile: _p, aadharFile: _a, verificationPhoto: _v, otherDocFile: _o, ...draftFields } = next;
+          sessionStorage.setItem(draftStorageKey, JSON.stringify(draftFields));
+        } catch {
+          // Ignore storage errors
+        }
+      }
+      return next;
+    });
 
     if (errors[name]) {
       setErrors((prev) => ({ ...prev, [name]: "" }));

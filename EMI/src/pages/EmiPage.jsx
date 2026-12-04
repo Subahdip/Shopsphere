@@ -1,5 +1,6 @@
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { onAuthStateChanged } from "firebase/auth";
 
 import Navbar from "../components/Navbar.jsx";
 import ProductSummary from "../components/ProductSummary.jsx";
@@ -10,12 +11,13 @@ import EmiSuccessView from "../components/EmiSuccessView.jsx";
 import MyDetailsModal from "../components/MyDetailsModal.jsx";
 
 import {
+  clearEmiSessionCache,
   getEmiProfile,
   saveEmiProfile,
   createEmiOrder,
 } from "../services/api.js";
 import { auth } from "../services/firebase.js";
-import { submitEmiApplication } from "../services/authApi.js";
+import { signOutEmi, submitEmiApplication } from "../services/authApi.js";
 import GoogleSignInGate from "../components/GoogleSignInGate.jsx";
 
 export default function EmiPage() {
@@ -26,6 +28,7 @@ export default function EmiPage() {
   const [pendingScroll, setPendingScroll] = useState("");
 
   const [userProfile, setUserProfile] = useState(null);
+  const [authUser, setAuthUser] = useState(null);
   const [isDetailsModalOpen, setIsDetailsModalOpen] = useState(false);
 
   const [isSavingDetails, setIsSavingDetails] = useState(false);
@@ -36,21 +39,65 @@ export default function EmiPage() {
   const [applicationError, setApplicationError] = useState("");
   const [isRetryingApplication, setIsRetryingApplication] = useState(false);
 
-  // Load the user's saved EMI profile.
-  useEffect(() => {
-    async function loadInitialProfile() {
-      try {
-        const profile = await getEmiProfile();
+  const prevUidRef = useRef(null);
+  const pendingDetailsRef = useRef(null);
+  const profileMutationRef = useRef(0);
 
-        if (profile) {
-          setUserProfile(profile);
+  // Sync EMI profile strictly with the authenticated Firebase user and wipe on sign-out / account switch.
+  useEffect(() => {
+    let active = true;
+    clearEmiSessionCache();
+
+    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+      const nextUid = firebaseUser?.uid || null;
+      const hadPreviousUser = Boolean(prevUidRef.current);
+      const uidChanged = prevUidRef.current !== nextUid;
+      prevUidRef.current = nextUid;
+
+      if (!firebaseUser || (hadPreviousUser && uidChanged)) {
+        clearEmiSessionCache();
+        profileMutationRef.current += 1;
+        if (active) {
+          setUserProfile(null);
+          setConfirmedOrder(null);
+          setApplicationError("");
+          setError("");
+          setIsDetailsModalOpen(false);
+          setCurrentView((prev) =>
+            prev === "confirm" || prev === "success" ? "calculator" : prev
+          );
+        }
+      }
+
+      if (active) {
+        setAuthUser(firebaseUser || null);
+      }
+
+      if (!firebaseUser) {
+        return;
+      }
+
+      const mutationVersion = profileMutationRef.current;
+      try {
+        await auth.authStateReady();
+        const profile = await getEmiProfile();
+        if (
+          active &&
+          auth.currentUser?.uid === firebaseUser.uid &&
+          profileMutationRef.current === mutationVersion &&
+          !pendingDetailsRef.current
+        ) {
+          setUserProfile(profile || null);
         }
       } catch (err) {
-        console.warn("Could not load initial EMI profile:", err);
+        console.warn("Could not load EMI profile:", err);
       }
-    }
+    });
 
-    loadInitialProfile();
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, []);
 
   // Read the cart sent by ShopSphere through the URL.
@@ -196,6 +243,14 @@ export default function EmiPage() {
 
   // Save customer KYC and bank details.
   async function handleSaveDetails(formData) {
+    await auth.authStateReady();
+    if (!auth.currentUser) {
+      pendingDetailsRef.current = formData;
+      setShowSignInGate(true);
+      return;
+    }
+
+    profileMutationRef.current += 1;
     setIsSavingDetails(true);
     setError("");
 
@@ -217,6 +272,21 @@ export default function EmiPage() {
       setError(
         err.message || "Failed to save verification details to database."
       );
+    }
+  }
+
+  async function handleSignOut() {
+    try {
+      await signOutEmi();
+      pendingDetailsRef.current = null;
+      setUserProfile(null);
+      setConfirmedOrder(null);
+      setApplicationError("");
+      setError("");
+      setIsDetailsModalOpen(false);
+      setCurrentView("calculator");
+    } catch (err) {
+      setError(err.message || "Could not sign out.");
     }
   }
 
@@ -350,6 +420,9 @@ export default function EmiPage() {
       {/* Navbar */}
       <Navbar
         userProfile={userProfile}
+        authUser={authUser}
+        onSignIn={() => setShowSignInGate(true)}
+        onSignOut={handleSignOut}
         onOpenDetails={handleOpenDetailsModal}
         onNavigateHome={handleNavigateCalculator}
         onNavigateCalculator={handleNavigateCalculator}
@@ -369,12 +442,19 @@ export default function EmiPage() {
 
       <GoogleSignInGate
         isOpen={showSignInGate}
-        onClose={() => setShowSignInGate(false)}
+        onClose={() => {
+          pendingDetailsRef.current = null;
+          setShowSignInGate(false);
+        }}
         onSuccess={() => {
           setShowSignInGate(false);
-          if (confirmedOrder?.orderId) {
+          if (pendingDetailsRef.current) {
+            const pendingData = pendingDetailsRef.current;
+            pendingDetailsRef.current = null;
+            handleSaveDetails(pendingData);
+          } else if (confirmedOrder?.orderId) {
             handleRetrySubmitApplication();
-          } else {
+          } else if (currentView === "confirm" && selectedPlan && userProfile) {
             handleConfirmOrder();
           }
         }}
@@ -391,6 +471,8 @@ export default function EmiPage() {
         {/* VIEW 1: DETAILS FORM */}
         {currentView === "details" && (
           <DetailsForm
+            key={authUser?.uid || "guest"}
+            uid={authUser?.uid || ""}
             initialData={userProfile}
             onSave={handleSaveDetails}
             onCancel={() => setCurrentView("calculator")}

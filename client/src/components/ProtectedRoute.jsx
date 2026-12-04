@@ -29,7 +29,7 @@ export default function ProtectedRoute({
 
   if (targetRole && user.role !== targetRole) {
     const redirectByRole =
-      user.role === "store_admin"
+      user.role === "store_admin" || user.role === "admin"
         ? "/admin"
         : user.role === "emi_admin"
           ? "/emi-admin"

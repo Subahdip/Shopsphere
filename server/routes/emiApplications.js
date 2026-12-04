@@ -194,9 +194,15 @@ router.post("/", async (req, res, next) => {
       });
     }
 
-    const profile = orderEmail
-      ? await EmiProfile.findOne({ email: orderEmail })
-      : null;
+    let profile = await EmiProfile.findOne({
+      $or: [
+        { firebaseUid: req.user.firebaseUid },
+        { userId: req.user._id },
+      ],
+    });
+    if (!profile && orderEmail) {
+      profile = await EmiProfile.findOne({ email: orderEmail });
+    }
 
     const applicationId = await getNextApplicationId();
 

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   X,
   UserCheck,
@@ -24,6 +24,12 @@ export default function MyDetailsModal({
   const [showPan, setShowPan] = useState(false);
   const [showAadhar, setShowAadhar] = useState(false);
   const [showBank, setShowBank] = useState(false);
+
+  useEffect(() => {
+    setShowPan(false);
+    setShowAadhar(false);
+    setShowBank(false);
+  }, [isOpen, profile?._id, profile?.firebaseUid]);
 
   if (!isOpen) return null;
 

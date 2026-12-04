@@ -1,3 +1,5 @@
+import { auth } from "./firebase.js";
+
 const API_URL = (
   import.meta.env.VITE_API_URL || "http://localhost:5000/api"
 ).replace(/\/+$/, "");
@@ -11,8 +13,35 @@ export function getFileUrl(path = "") {
 }
 
 const FILE_FIELDS = ["panFile", "aadharFile", "verificationPhoto", "otherDocFile"];
+const LEGACY_LOCAL_STORAGE_KEY = "shopsphere_emi_user_profile";
 
-const STORAGE_KEY = "shopsphere_emi_user_profile";
+function getProfileSessionKey(uid) {
+  return uid ? `emi_profile_${uid}` : "";
+}
+
+export function clearEmiSessionCache() {
+  try {
+    localStorage.removeItem(LEGACY_LOCAL_STORAGE_KEY);
+  } catch {
+    // Ignore storage access errors
+  }
+
+  try {
+    const keysToRemove = [];
+    for (let i = 0; i < sessionStorage.length; i += 1) {
+      const key = sessionStorage.key(i);
+      if (
+        key &&
+        (key.startsWith("emi_profile_") || key.startsWith("emi_draft_"))
+      ) {
+        keysToRemove.push(key);
+      }
+    }
+    keysToRemove.forEach((key) => sessionStorage.removeItem(key));
+  } catch {
+    // Ignore storage access errors
+  }
+}
 
 /**
  * Fetch a product by ID
@@ -43,75 +72,106 @@ export async function getProduct(productId) {
 }
 
 /**
- * Save or update user KYC & financial details in database and local cache
+ * Save or update authenticated user's KYC & financial details in MongoDB
  */
 export async function saveEmiProfile(profileData) {
-  try {
-    // multipart/form-data so the PAN / Aadhaar / photo / other-document files can be uploaded
-    const body = new FormData();
-    Object.entries(profileData).forEach(([key, value]) => {
-      if (value === undefined || value === null) return;
-      if (value instanceof File) {
-        body.append(key, value);
-      } else if (!FILE_FIELDS.includes(key)) {
-        body.append(key, value); // plain text fields (already-stored file URLs are skipped)
-      }
-    });
-
-    const response = await fetch(`${API_URL}/emi/profile`, {
-      method: "POST",
-      body, // browser sets the multipart Content-Type + boundary
-    });
-
-    let data;
-    try {
-      data = await response.json();
-    } catch {
-      data = {};
-    }
-
-    if (!response.ok) {
-      throw new Error(data.message || "Failed to save profile in database.");
-    }
-
-    const savedProfile = data.profile || profileData;
-    // Cache in local storage for fast instant load
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(savedProfile));
-    return savedProfile;
-  } catch (err) {
-    // Uploads can't be queued offline, so surface the error to the form instead of faking success
-    console.warn("API save warning:", err.message);
-    throw err;
+  await auth.authStateReady();
+  const currentUser = auth.currentUser;
+  if (!currentUser) {
+    throw new Error("Please sign in to save your EMI verification details.");
   }
+
+  const token = await currentUser.getIdToken();
+
+  // multipart/form-data so the PAN / Aadhaar / photo / other-document files can be uploaded
+  const body = new FormData();
+  Object.entries(profileData).forEach(([key, value]) => {
+    if (value === undefined || value === null) return;
+    if (value instanceof File) {
+      body.append(key, value);
+    } else if (!FILE_FIELDS.includes(key)) {
+      body.append(key, value); // plain text fields (already-stored file URLs are skipped)
+    }
+  });
+
+  const response = await fetch(`${API_URL}/emi/profile`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+    body, // browser sets the multipart Content-Type + boundary
+  });
+
+  let data;
+  try {
+    data = await response.json();
+  } catch {
+    data = {};
+  }
+
+  if (!response.ok) {
+    throw new Error(data.message || "Failed to save profile in database.");
+  }
+
+  const savedProfile = data.profile || null;
+  if (savedProfile) {
+    try {
+      sessionStorage.setItem(
+        getProfileSessionKey(currentUser.uid),
+        JSON.stringify(savedProfile)
+      );
+      sessionStorage.removeItem(`emi_draft_${currentUser.uid}`);
+    } catch {
+      // Ignore storage access errors
+    }
+  }
+
+  return savedProfile;
 }
 
 /**
- * Get user KYC profile from database (or local cache)
+ * Get authenticated user's KYC profile from MongoDB (never falls back to another user's profile)
  */
-export async function getEmiProfile(email = "") {
-  // First check local storage for instant availability
-  let cached = null;
+export async function getEmiProfile() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      cached = JSON.parse(raw);
-    }
-  } catch (err) {
-    console.error("Local storage read error:", err);
+    localStorage.removeItem(LEGACY_LOCAL_STORAGE_KEY);
+  } catch {
+    // Ignore storage access errors
   }
 
-  const queryEmail = email || cached?.email || "";
+  await auth.authStateReady();
+  const currentUser = auth.currentUser;
+  if (!currentUser) {
+    return null;
+  }
+
+  const token = await currentUser.getIdToken();
+  const sessionKey = getProfileSessionKey(currentUser.uid);
 
   try {
-    const url = queryEmail
-      ? `${API_URL}/emi/profile?email=${encodeURIComponent(queryEmail)}`
-      : `${API_URL}/emi/profile`;
+    const response = await fetch(`${API_URL}/emi/profile`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
 
-    const response = await fetch(url);
+    if (response.status === 404) {
+      try {
+        sessionStorage.removeItem(sessionKey);
+      } catch {
+        // Ignore storage errors
+      }
+      return null;
+    }
+
     if (response.ok) {
       const data = await response.json();
       if (data.profile) {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(data.profile));
+        try {
+          sessionStorage.setItem(sessionKey, JSON.stringify(data.profile));
+        } catch {
+          // Ignore storage errors
+        }
         return data.profile;
       }
     }
@@ -119,7 +179,7 @@ export async function getEmiProfile(email = "") {
     console.warn("Could not fetch remote profile:", err.message);
   }
 
-  return cached;
+  return null;
 }
 
 /**

@@ -6,6 +6,7 @@ import crypto from "crypto";
 import { fileURLToPath } from "url";
 import EmiProfile from "../models/EmiProfile.js";
 import EmiOrder from "../models/EmiOrder.js";
+import { protect } from "../middleware/auth.js";
 
 const router = Router();
 
@@ -66,8 +67,8 @@ const removeFiles = (files = {}) => {
     .forEach((f) => fs.unlink(f.path, () => {}));
 };
 
-// Save or update user KYC & financial details
-router.post("/profile", uploadFields, async (req, res, next) => {
+// Save or update authenticated user's KYC & financial details
+async function upsertAuthenticatedProfile(req, res, next) {
   const files = req.files || {};
   try {
     const {
@@ -122,7 +123,20 @@ router.post("/profile", uploadFields, async (req, res, next) => {
       });
     }
 
+    const userFilter = {
+      $or: [
+        { firebaseUid: req.user.firebaseUid },
+        { userId: req.user._id },
+      ],
+    };
+
+    // Existing profile for this authenticated user only
+    const existing = await EmiProfile.findOne(userFilter);
+
     const profileData = {
+      userId: req.user._id,
+      firebaseUid: req.user.firebaseUid,
+      accountEmail: (req.user.email || "").toLowerCase().trim(),
       fullName: String(fullName).trim(),
       email: cleanEmail,
       phone: String(phone).trim(),
@@ -138,9 +152,6 @@ router.post("/profile", uploadFields, async (req, res, next) => {
       creditScore: parsedScore,
       isVerified: true,
     };
-
-    // Existing profile (to reuse previously uploaded files / clean up replaced ones)
-    const existing = await EmiProfile.findOne({ email: cleanEmail });
 
     // PAN, Aadhaar and verification photo are mandatory (new upload or already on file)
     const fileUrl = (field) =>
@@ -176,9 +187,12 @@ router.post("/profile", uploadFields, async (req, res, next) => {
     profileData.otherDocType = otherDocFile ? otherDocType : "";
     profileData.otherDocFile = otherDocType ? otherDocFile : "";
 
-    // Find existing profile by email or create new (upsert)
+    const upsertQuery = existing
+      ? { _id: existing._id }
+      : { firebaseUid: req.user.firebaseUid };
+
     const profile = await EmiProfile.findOneAndUpdate(
-      { email: cleanEmail },
+      upsertQuery,
       { $set: profileData },
       { new: true, upsert: true, runValidators: true }
     );
@@ -200,22 +214,20 @@ router.post("/profile", uploadFields, async (req, res, next) => {
     removeFiles(files);
     next(err);
   }
-});
+}
 
-// Get user profile by email (or latest)
-router.get("/profile", async (req, res, next) => {
+router.post("/profile", protect, uploadFields, upsertAuthenticatedProfile);
+router.put("/profile", protect, uploadFields, upsertAuthenticatedProfile);
+
+// Get authenticated user's own EMI profile strictly by req.user
+router.get("/profile", protect, async (req, res, next) => {
   try {
-    const { email } = req.query;
-
-    let profile = null;
-    if (email) {
-      profile = await EmiProfile.findOne({
-        email: String(email).toLowerCase().trim(),
-      });
-    } else {
-      // Return latest saved profile if available
-      profile = await EmiProfile.findOne().sort({ updatedAt: -1 });
-    }
+    const profile = await EmiProfile.findOne({
+      $or: [
+        { firebaseUid: req.user.firebaseUid },
+        { userId: req.user._id },
+      ],
+    });
 
     if (!profile) {
       return res.status(404).json({

@@ -2911,3 +2911,20 @@ body {
 .emi-nav-apps-link:hover {
   background: #e6ebff;
 }
+
+.emi-auth-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 11px;
+  border: 1px solid #cfd8ea;
+  border-radius: 999px;
+  background: #fff;
+  color: #15213b;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.emi-auth-nav-btn:hover {
+  background: #eef2f8;
+}

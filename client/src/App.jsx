@@ -74,7 +74,7 @@ export default function App() {
           <Route
             path="/orders"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute requiredRole="customer">
                 <MyOrders />
               </ProtectedRoute>
             }
@@ -83,7 +83,7 @@ export default function App() {
           <Route
             path="/orders/:id"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute requiredRole="customer">
                 <OrderConfirmation />
               </ProtectedRoute>
             }
@@ -110,7 +110,7 @@ export default function App() {
           <Route
             path="/my-emi-applications"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute requiredRole="customer">
                 <MyEmiApplications />
               </ProtectedRoute>
             }
@@ -119,7 +119,7 @@ export default function App() {
           <Route
             path="/my-emi-applications/:id"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute requiredRole="customer">
                 <EmiApplicationTracker />
               </ProtectedRoute>
             }
