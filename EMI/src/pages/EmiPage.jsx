@@ -473,6 +473,14 @@ export default function EmiPage() {
           <DetailsForm
             key={authUser?.uid || "guest"}
             uid={authUser?.uid || ""}
+            authDefaults={
+              authUser
+                ? {
+                    email: authUser.email || "",
+                    fullName: authUser.displayName || "",
+                  }
+                : null
+            }
             initialData={userProfile}
             onSave={handleSaveDetails}
             onCancel={() => setCurrentView("calculator")}

@@ -87,10 +87,13 @@ async function upsertAuthenticatedProfile(req, res, next) {
       creditScore,
     } = req.body;
 
+    const verifiedAccountEmail = (req.user.email || "").toLowerCase().trim();
+    const effectiveEmail = verifiedAccountEmail || String(email || "").toLowerCase().trim();
+
     // Validate required fields
     if (
       !fullName ||
-      !email ||
+      !effectiveEmail ||
       !phone ||
       !address ||
       !city ||
@@ -109,7 +112,7 @@ async function upsertAuthenticatedProfile(req, res, next) {
       });
     }
 
-    const cleanEmail = String(email).toLowerCase().trim();
+    const cleanEmail = effectiveEmail;
     const cleanPan = String(pan).toUpperCase().trim();
     const cleanAadhar = String(aadhar).replace(/\s+/g, "").trim();
     const cleanBank = String(bankAccountNo).trim();
@@ -136,7 +139,7 @@ async function upsertAuthenticatedProfile(req, res, next) {
     const profileData = {
       userId: req.user._id,
       firebaseUid: req.user.firebaseUid,
-      accountEmail: (req.user.email || "").toLowerCase().trim(),
+      accountEmail: verifiedAccountEmail,
       fullName: String(fullName).trim(),
       email: cleanEmail,
       phone: String(phone).trim(),

@@ -123,6 +123,7 @@ const EMPTY_FILES = {
 export default function DetailsForm({
   initialData,
   uid = "",
+  authDefaults = null,
   onSave,
   onCancel,
   isSubmitting = false,
@@ -163,11 +164,17 @@ export default function DetailsForm({
       }
     }
 
-    setFormData(draft ? { ...EMPTY_FORM_DATA, ...draft } : EMPTY_FORM_DATA);
+    const baseForNewUser = {
+      ...EMPTY_FORM_DATA,
+      email: authDefaults?.email || "",
+      fullName: authDefaults?.fullName || "",
+    };
+
+    setFormData(draft ? { ...baseForNewUser, ...draft } : baseForNewUser);
     setFiles(EMPTY_FILES);
     setErrors({});
     setTouched({});
-  }, [initialData, draftStorageKey]);
+  }, [initialData, draftStorageKey, authDefaults?.email, authDefaults?.fullName]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
