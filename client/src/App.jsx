@@ -4,6 +4,7 @@ import { BrowserRouter, Routes, Route, Link } from "react-router-dom";
 import Navbar from "./components/Navbar";
 import ProtectedRoute from "./components/ProtectedRoute";
 import { CartProvider } from "./components/context/CartContext";
+import Footer_new from "./components/Footer_new";
 
 import Home from "./pages/Home";
 import Shop from "./pages/Shop";
@@ -92,7 +93,10 @@ export default function App() {
           <Route
             path="/admin"
             element={
-              <ProtectedRoute requiredRole="store_admin" loginPath="/admin/login">
+              <ProtectedRoute
+                requiredRole="store_admin"
+                loginPath="/admin/login"
+              >
                 <Admin />
               </ProtectedRoute>
             }
@@ -178,8 +182,7 @@ export default function App() {
             }
           />
         </Routes>
-
-        <Footer />
+        <Footer_new />
       </CartProvider>
     </BrowserRouter>
   );

@@ -2,11 +2,18 @@ import React from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowRight,
+  ArrowUpRight,
+  BadgeCheck,
+  ChevronRight,
   CreditCard,
+  Headphones,
   LayoutDashboard,
+  Lock,
   Mail,
   Package,
   ShieldCheck,
+  ShoppingBag,
+  Sparkles,
   UserRound,
 } from "lucide-react";
 import { useAuth } from "../components/context/AuthContext";
@@ -21,9 +28,18 @@ export default function Profile() {
     firebaseUser?.displayName ||
     (user?.email ? user.email.split("@")[0] : "ShopSphere Member");
   const email = user?.email || firebaseUser?.email || "Not available";
+
+  const initials = fullName
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase())
+    .join("");
+
   const isAdmin = ["store_admin", "emi_admin", "admin"].includes(user?.role);
   const adminDashboardPath =
     user?.role === "emi_admin" ? "/emi-admin" : "/admin";
+
   const roleLabel =
     user?.role === "store_admin"
       ? "Store Administrator"
@@ -31,110 +47,202 @@ export default function Profile() {
         ? "EMI Administrator"
         : user?.role === "admin"
           ? "Administrator"
-          : "Verified Customer";
+          : "Verified Member";
 
   return (
-    <main className="container page-section profile-page">
-      <div className="emi-page-header">
-        <div>
-          <p className="eyebrow">YOUR ACCOUNT / PROFILE</p>
-          <h1 className="page-heading">
-            Account Profile<span>.</span>
-          </h1>
-          <p className="muted">
-            {isAdmin
-              ? "View your registered ShopSphere administrator details and jump back to your dashboard."
-              : "View your registered ShopSphere account details and jump to your orders or EMI applications."}
-          </p>
+    <main className="ss-prof-page">
+      <div className="ss-prof-wrap">
+        {/* Top Breadcrumb */}
+        <div className="ss-prof-topbar">
+          <nav className="ss-prof-breadcrumb" aria-label="Breadcrumb">
+            <Link to="/">Home</Link>
+            <ChevronRight size={14} />
+            <strong>Your Account</strong>
+          </nav>
+
+          <span className="ss-prof-role-pill">
+            <ShieldCheck size={14} />
+            <span>{roleLabel}</span>
+          </span>
         </div>
 
-        <span className="status-pill profile-role-pill">
-          <ShieldCheck size={14} />
-          {roleLabel}
-        </span>
-      </div>
+        {/* Sleek Account Hero Card */}
+        <section className="ss-prof-hero">
+          <div className="ss-prof-identity">
+            <div className="ss-prof-avatar">{initials || "SS"}</div>
 
-      <div className="profile-grid">
-        <section className="summary-card profile-details-card">
-          <h2>Personal Information</h2>
-
-          <div className="profile-field-list">
-            <div className="profile-field-row">
-              <span className="profile-field-label">
-                <UserRound size={15} />
-                Full Name
+            <div>
+              <span className="ss-prof-eyebrow">
+                <Sparkles size={12} /> SHOPSPHERE ACCOUNT HUB
               </span>
-              <strong>{fullName}</strong>
+              <h1>{fullName}</h1>
+              <p className="ss-prof-email">
+                <Mail size={14} />
+                <span>{email}</span>
+                <span className="ss-verified-tag">
+                  <BadgeCheck size={13} /> Active
+                </span>
+              </p>
             </div>
+          </div>
 
-            <div className="profile-field-row">
-              <span className="profile-field-label">
-                <Mail size={15} />
-                Email Address
-              </span>
-              <strong>{email}</strong>
-            </div>
-
-            <div className="profile-field-row">
-              <span className="profile-field-label">
-                <ShieldCheck size={15} />
-                Member Status
-              </span>
-              <strong>Active · {roleLabel}</strong>
-            </div>
+          <div className="ss-prof-hero-cta">
+            {isAdmin ? (
+              <Link to={adminDashboardPath} className="ss-prof-primary-btn">
+                <LayoutDashboard size={16} />
+                <span>Open Admin Workspace</span>
+                <ArrowUpRight size={16} />
+              </Link>
+            ) : (
+              <Link to="/shop" className="ss-prof-primary-btn">
+                <ShoppingBag size={16} />
+                <span>Browse Store Deals</span>
+                <ArrowUpRight size={16} />
+              </Link>
+            )}
           </div>
         </section>
 
-        <section className="summary-card profile-links-card">
-          <h2>Quick Links</h2>
-          <p className="muted">
-            {isAdmin
-              ? "Return to your administration workspace."
-              : "Access your purchase history or track submitted EMI applications."}
-          </p>
+        {/* Main 2-Column Account Grid */}
+        <div className="ss-prof-grid">
+          {/* LEFT: REGISTERED ACCOUNT DETAILS */}
+          <section className="ss-prof-card">
+            <div className="ss-prof-card-head">
+              <div>
+                <h2>Login & Profile Details</h2>
+                <p>Your registered ShopSphere credentials and status.</p>
+              </div>
+              <Lock size={16} className="ss-muted-ico" />
+            </div>
 
-          <div className="profile-quick-links">
-            {isAdmin ? (
-              <Link to={adminDashboardPath} className="profile-quick-link">
-                <span className="profile-quick-link-copy">
-                  <LayoutDashboard size={18} />
-                  <span>
+            <div className="ss-prof-fields">
+              <div className="ss-prof-field-row">
+                <div className="ss-prof-field-label">
+                  <UserRound size={15} />
+                  <span>Full Name</span>
+                </div>
+                <strong>{fullName}</strong>
+              </div>
+
+              <div className="ss-prof-field-row">
+                <div className="ss-prof-field-label">
+                  <Mail size={15} />
+                  <span>Email Address</span>
+                </div>
+                <strong>{email}</strong>
+              </div>
+
+              <div className="ss-prof-field-row">
+                <div className="ss-prof-field-label">
+                  <ShieldCheck size={15} />
+                  <span>Account Role & Status</span>
+                </div>
+                <strong className="ss-status-active">
+                  Active · {roleLabel}
+                </strong>
+              </div>
+            </div>
+
+            <div className="ss-prof-security-note">
+              <ShieldCheck size={15} />
+              <span>
+                Your ShopSphere profile is synced securely with Firebase
+                Authentication.
+              </span>
+            </div>
+          </section>
+
+          {/* RIGHT: QUICK ACTION TILES */}
+          <section className="ss-prof-card">
+            <div className="ss-prof-card-head">
+              <div>
+                <h2>Quick Access</h2>
+                <p>
+                  {isAdmin
+                    ? "Jump straight into your administration tools."
+                    : "Track orders, review EMI status, or continue shopping."}
+                </p>
+              </div>
+            </div>
+
+            <div className="ss-prof-links">
+              {isAdmin ? (
+                <Link to={adminDashboardPath} className="ss-prof-action-tile">
+                  <div className="ss-tile-icon ss-tile-indigo">
+                    <LayoutDashboard size={20} />
+                  </div>
+                  <div className="ss-tile-copy">
                     <strong>Admin Dashboard</strong>
-                    <small>
+                    <span>
                       {user?.role === "emi_admin"
-                        ? "Review EMI applications and KYC documents"
-                        : "Manage store products and customer orders"}
-                    </small>
-                  </span>
-                </span>
-                <ArrowRight size={16} />
-              </Link>
-            ) : (
-              <>
-                <Link to="/orders" className="profile-quick-link">
-                  <span className="profile-quick-link-copy">
-                    <Package size={18} />
-                    <span>
-                      <strong>Orders</strong>
-                      <small>Track purchases and delivery status</small>
+                        ? "Review EMI applications and KYC verification"
+                        : "Manage store catalog, inventory, and customer orders"}
                     </span>
-                  </span>
-                  <ArrowRight size={16} />
+                  </div>
+                  <ArrowRight size={17} className="ss-tile-arrow" />
                 </Link>
+              ) : (
+                <>
+                  <Link to="/orders" className="ss-prof-action-tile">
+                    <div className="ss-tile-icon ss-tile-indigo">
+                      <Package size={20} />
+                    </div>
+                    <div className="ss-tile-copy">
+                      <strong>Your Orders</strong>
+                      <span>
+                        Track live shipments, view invoices, and manage returns
+                      </span>
+                    </div>
+                    <ArrowRight size={17} className="ss-tile-arrow" />
+                  </Link>
 
-                <Link to="/my-emi-applications" className="profile-quick-link">
-                  <span className="profile-quick-link-copy">
-                    <CreditCard size={18} />
-                    <span>
-                      <strong>My EMIs</strong>
-                      <small>View EMI verification &amp; review updates</small>
-                    </span>
-                  </span>
-                  <ArrowRight size={16} />
-                </Link>
-              </>
-            )}
+                  <Link
+                    to="/my-emi-applications"
+                    className="ss-prof-action-tile"
+                  >
+                    <div className="ss-tile-icon ss-tile-emerald">
+                      <CreditCard size={20} />
+                    </div>
+                    <div className="ss-tile-copy">
+                      <strong>My EMI Applications</strong>
+                      <span>
+                        Check approval status, tenure plans & KYC updates
+                      </span>
+                    </div>
+                    <ArrowRight size={17} className="ss-tile-arrow" />
+                  </Link>
+
+                  <Link to="/cart" className="ss-prof-action-tile">
+                    <div className="ss-tile-icon ss-tile-slate">
+                      <ShoppingBag size={20} />
+                    </div>
+                    <div className="ss-tile-copy">
+                      <strong>Shopping Bag</strong>
+                      <span>Review saved items and apply promo codes</span>
+                    </div>
+                    <ArrowRight size={17} className="ss-tile-arrow" />
+                  </Link>
+                </>
+              )}
+            </div>
+          </section>
+        </div>
+
+        {/* Bottom Support Banner */}
+        <section className="ss-prof-support-strip">
+          <div className="ss-support-left">
+            <Headphones size={19} />
+            <div>
+              <strong>Need help with an order or EMI application?</strong>
+              <span>
+                Our support desk assists with delivery updates, warranty claims,
+                and installment queries.
+              </span>
+            </div>
           </div>
+          <Link to="/shop" className="ss-support-link">
+            Explore Store <ArrowUpRight size={15} />
+          </Link>
         </section>
       </div>
     </main>

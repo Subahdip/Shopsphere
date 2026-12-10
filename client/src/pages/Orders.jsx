@@ -1,307 +1,617 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
+  AlertCircle,
   ArrowLeft,
   ArrowRight,
+  CalendarDays,
   Check,
   CheckCircle2,
-  Package,
-  ShoppingBag,
-  ShieldCheck,
-  Truck,
-  CalendarDays,
+  ChevronRight,
+  Copy,
   CreditCard,
+  MapPin,
+  Package,
   ReceiptText,
+  Search,
+  ShieldCheck,
+  ShoppingBag,
+  Sparkles,
+  Truck,
+  XCircle,
 } from "lucide-react";
 import api from "../services/api";
 
 const money = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
+const ORDER_STEPS = ["Placed", "Processing", "Shipped", "Delivered"];
+
+const formatPayment = (method) => {
+  if (method === "COD") return "Cash on Delivery";
+  if (method === "ONLINE") return "Online Payment";
+  if (method === "EMI") return "Monthly EMI Plan";
+  return method || "Pending";
+};
+
+// ==========================================
+// 1. ORDER CONFIRMATION / DETAILS PAGE
+// ==========================================
+
 export function OrderConfirmation() {
   const { id } = useParams();
   const [order, setOrder] = useState(null);
   const [error, setError] = useState("");
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     api
       .get("/orders/my")
       .then(({ data }) => {
-        const found = data.find((o) => o._id === id);
+        const list = Array.isArray(data) ? data : data?.orders || [];
+        const found = list.find((o) => o._id === id);
         if (found) setOrder(found);
         else setError("Order not found in your account.");
       })
       .catch(() => setError("Could not load your order."));
   }, [id]);
 
+  const handleCopyId = () => {
+    if (!order?._id) return;
+    navigator.clipboard?.writeText(order._id);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  const isCancelled = String(order?.status || "").toLowerCase() === "cancelled";
+  const currentStepIndex = ORDER_STEPS.findIndex(
+    (s) => s.toLowerCase() === String(order?.status || "placed").toLowerCase(),
+  );
+
   return (
-    <main className="container page-section orders-page">
-      {error ? (
-        <section className="orders-error">
-          <div className="orders-error-icon">
-            <Package size={27} />
-          </div>
-          <p className="eyebrow">ORDER DETAILS</p>
-          <h2>We couldn't find your order.</h2>
-          <p>{error}</p>
-          <Link to="/orders" className="button button-dark">
-            View my orders <ArrowRight size={16} />
-          </Link>
-        </section>
-      ) : !order ? (
-        <section className="orders-loading">
-          <div className="orders-loading-mark">
-            <Package size={25} />
-          </div>
-          <p className="eyebrow">JUST A MOMENT</p>
-          <h2>Getting your order details...</h2>
-          <p>Please wait while we retrieve your information.</p>
-        </section>
-      ) : (
-        <div className="order-confirmation-page">
-          <Link to="/shop" className="orders-back-link">
+    <main className="ss-ord-page">
+      <div className="ss-ord-wrap">
+        {/* Top Breadcrumb */}
+        <div className="ss-ord-topbar">
+          <nav className="ss-ord-breadcrumb" aria-label="Breadcrumb">
+            <Link to="/">Home</Link>
+            <ChevronRight size={14} />
+            <Link to="/orders">Your Orders</Link>
+            <ChevronRight size={14} />
+            <strong>Order Details</strong>
+          </nav>
+
+          <Link to="/shop" className="ss-ord-back-link">
             <ArrowLeft size={15} />
-            Continue shopping
+            <span>Continue Shopping</span>
           </Link>
-
-          <section className="confirmation-card confirmation-premium">
-            <div className="confirmation-success-icon">
-              <Check size={29} strokeWidth={1.6} />
-            </div>
-
-            <p className="eyebrow">IT'S OFFICIAL</p>
-
-            <h1>
-              Thank <em>you.</em>
-            </h1>
-
-            <p className="confirmation-description">
-              Your order has been placed successfully. We're glad you found
-              something you love.
-            </p>
-
-            <div className="confirmation-status-banner">
-              <div className="confirmation-status-icon">
-                <Package size={21} />
-              </div>
-              <div>
-                <strong>Order received</strong>
-                <p>Your order is now in our system.</p>
-              </div>
-              <CheckCircle2 size={20} className="confirmation-status-check" />
-            </div>
-
-            <div className="order-reference order-reference-premium">
-              <span>ORDER REFERENCE</span>
-              <strong>{order._id}</strong>
-            </div>
-
-            <div className="confirmation-details">
-              <div className="confirmation-detail-row">
-                <span>
-                  <ReceiptText size={16} />
-                  Order status
-                </span>
-                <strong className="status-pill orders-status-pill">
-                  {order.status}
-                </strong>
-              </div>
-
-              <div className="confirmation-detail-row">
-                <span>
-                  <CreditCard size={16} />
-                  Payment method
-                </span>
-                <strong>
-                  {order.paymentMethod === "COD"
-                    ? "Cash on delivery"
-                    : "Pending"}
-                </strong>
-              </div>
-
-              {order.createdAt && (
-                <div className="confirmation-detail-row">
-                  <span>
-                    <CalendarDays size={16} />
-                    Order date
-                  </span>
-                  <strong>
-                    {new Date(order.createdAt).toLocaleDateString("en-IN", {
-                      day: "numeric",
-                      month: "short",
-                      year: "numeric",
-                    })}
-                  </strong>
-                </div>
-              )}
-            </div>
-
-            <div className="confirmation-total">
-              <div>
-                <span>Total order value</span>
-                <p>Payment is not collected online.</p>
-              </div>
-              <strong>{money(order.total)}</strong>
-            </div>
-
-            <div className="confirmation-actions">
-              <Link className="button button-dark full-button" to="/orders">
-                View my orders <ArrowRight size={16} />
-              </Link>
-
-              <Link
-                className="button confirmation-secondary-button full-button"
-                to="/shop"
-              >
-                Explore more pieces
-              </Link>
-            </div>
-
-            <div className="confirmation-footnote">
-              <ShieldCheck size={16} />
-              <span>Keep your order reference for future enquiries.</span>
-            </div>
-          </section>
         </div>
-      )}
+
+        {error ? (
+          <section className="ss-ord-state-card">
+            <div className="ss-state-ico ss-ico-warn">
+              <AlertCircle size={28} />
+            </div>
+            <span className="ss-ord-eyebrow">ORDER LOOKUP</span>
+            <h2>We couldn't find this order</h2>
+            <p>{error}</p>
+            <Link to="/orders" className="ss-ord-dark-btn">
+              <span>View All Orders</span>
+              <ArrowRight size={16} />
+            </Link>
+          </section>
+        ) : !order ? (
+          <section className="ss-ord-state-card">
+            <div className="ss-state-ico">
+              <Package size={26} />
+            </div>
+            <span className="ss-ord-eyebrow">RETRIEVING RECEIPT</span>
+            <h2>Loading your order details...</h2>
+            <p>Please wait while we fetch your latest shipment status.</p>
+          </section>
+        ) : (
+          <div className="ss-conf-container">
+            {/* Success / Status Header Banner */}
+            <section className="ss-conf-hero">
+              <div className="ss-conf-hero-left">
+                <div
+                  className={`ss-conf-check ${
+                    isCancelled ? "is-cancelled" : ""
+                  }`}
+                >
+                  {isCancelled ? (
+                    <XCircle size={28} />
+                  ) : (
+                    <Check size={28} strokeWidth={2.5} />
+                  )}
+                </div>
+
+                <div>
+                  <span className="ss-conf-kicker">
+                    <Sparkles size={13} />{" "}
+                    {isCancelled ? "ORDER CANCELLED" : "ORDER CONFIRMED"}
+                  </span>
+                  <h1>
+                    {isCancelled
+                      ? "This order has been cancelled."
+                      : "Thank you! Your order is placed."}
+                  </h1>
+                  <p>
+                    {isCancelled
+                      ? "If you have questions about this cancellation, reference your Order ID below."
+                      : "We've received your order and will update your tracking status as it moves."}
+                  </p>
+                </div>
+              </div>
+
+              <div className="ss-conf-ref-box">
+                <span>ORDER REFERENCE ID</span>
+                <div className="ss-ref-copy-row">
+                  <strong>#{order._id}</strong>
+                  <button
+                    type="button"
+                    onClick={handleCopyId}
+                    className="ss-copy-btn"
+                    title="Copy full Order ID"
+                  >
+                    {copied ? <Check size={14} /> : <Copy size={14} />}
+                    <span>{copied ? "Copied" : "Copy"}</span>
+                  </button>
+                </div>
+              </div>
+            </section>
+
+            {/* Live 4-Step Shipment Progress Bar */}
+            {!isCancelled && (
+              <section className="ss-track-card">
+                <div className="ss-track-head">
+                  <div className="ss-track-title">
+                    <Truck size={18} />
+                    <strong>Shipment Progress</strong>
+                  </div>
+                  <span className="ss-status-badge">{order.status}</span>
+                </div>
+
+                <div className="ss-stepper-track">
+                  {ORDER_STEPS.map((step, idx) => {
+                    const completed =
+                      currentStepIndex >= 0
+                        ? idx <= currentStepIndex
+                        : idx === 0;
+                    const active =
+                      currentStepIndex >= 0
+                        ? idx === currentStepIndex
+                        : idx === 0;
+
+                    return (
+                      <div
+                        key={step}
+                        className={`ss-track-step ${
+                          completed ? "done" : ""
+                        } ${active ? "current" : ""}`}
+                      >
+                        <div className="ss-step-dot">
+                          {completed ? <Check size={13} /> : idx + 1}
+                        </div>
+                        <span>{step}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+
+            {/* 2-Column Receipt & Items Grid */}
+            <div className="ss-conf-grid">
+              {/* LEFT: ORDERED ITEMS */}
+              <section className="ss-ord-card">
+                <div className="ss-card-head">
+                  <h2>Items in this Order ({order.items?.length || 0})</h2>
+                  <span className="ss-assured-chip">
+                    <ShieldCheck size={13} /> ShopSphere Assured
+                  </span>
+                </div>
+
+                <div className="ss-conf-items">
+                  {(order.items || []).map((item, idx) => (
+                    <div className="ss-conf-item-row" key={item._id || idx}>
+                      {item.image ? (
+                        <img
+                          src={item.image}
+                          alt={item.name}
+                          className="ss-conf-item-img"
+                        />
+                      ) : (
+                        <div className="ss-conf-item-placeholder">
+                          <Package size={20} />
+                        </div>
+                      )}
+
+                      <div className="ss-conf-item-info">
+                        <strong>{item.name}</strong>
+                        <div className="ss-conf-item-sub">
+                          <span>Qty: {item.quantity}</span>
+                          {item.size && <span>• Variant: {item.size}</span>}
+                        </div>
+                      </div>
+
+                      {item.price !== undefined && (
+                        <strong className="ss-conf-item-price">
+                          {money(Number(item.price) * Number(item.quantity))}
+                        </strong>
+                      )}
+                    </div>
+                  ))}
+                </div>
+
+                {order.shippingAddress && (
+                  <div className="ss-ship-address-box">
+                    <MapPin size={16} />
+                    <div>
+                      <strong>Delivery Address</strong>
+                      <p>
+                        {order.shippingAddress.fullName}
+                        {order.shippingAddress.phone
+                          ? ` · +91 ${order.shippingAddress.phone}`
+                          : ""}
+                      </p>
+                      <span>
+                        {[
+                          order.shippingAddress.address,
+                          order.shippingAddress.city,
+                          order.shippingAddress.postalCode,
+                        ]
+                          .filter(Boolean)
+                          .join(", ")}
+                      </span>
+                    </div>
+                  </div>
+                )}
+              </section>
+
+              {/* RIGHT: SUMMARY & ACTIONS */}
+              <aside className="ss-ord-card ss-conf-summary">
+                <h2>Order Summary</h2>
+
+                <div className="ss-summary-rows">
+                  <div className="ss-sum-row">
+                    <span>
+                      <ReceiptText size={15} /> Status
+                    </span>
+                    <strong className="ss-status-text">{order.status}</strong>
+                  </div>
+
+                  <div className="ss-sum-row">
+                    <span>
+                      <CreditCard size={15} /> Payment
+                    </span>
+                    <strong>{formatPayment(order.paymentMethod)}</strong>
+                  </div>
+
+                  {order.createdAt && (
+                    <div className="ss-sum-row">
+                      <span>
+                        <CalendarDays size={15} /> Placed On
+                      </span>
+                      <strong>
+                        {new Date(order.createdAt).toLocaleDateString("en-IN", {
+                          day: "numeric",
+                          month: "short",
+                          year: "numeric",
+                        })}
+                      </strong>
+                    </div>
+                  )}
+                </div>
+
+                <div className="ss-conf-total-box">
+                  <div>
+                    <strong>Total Amount</strong>
+                    <span>
+                      {order.paymentMethod === "COD"
+                        ? "Payable upon delivery"
+                        : "Inclusive of applicable taxes"}
+                    </span>
+                  </div>
+                  <strong>{money(order.total)}</strong>
+                </div>
+
+                <div className="ss-conf-btns">
+                  <Link to="/orders" className="ss-ord-dark-btn ss-full-btn">
+                    <span>View All Orders</span>
+                    <ArrowRight size={16} />
+                  </Link>
+
+                  <Link to="/shop" className="ss-ord-light-btn ss-full-btn">
+                    Continue Shopping
+                  </Link>
+                </div>
+
+                <div className="ss-conf-note">
+                  <ShieldCheck size={15} />
+                  <span>
+                    Save your Order Reference ID for support or warranty claims.
+                  </span>
+                </div>
+              </aside>
+            </div>
+          </div>
+        )}
+      </div>
     </main>
   );
 }
 
+// ==========================================
+// 2. MY ORDERS HISTORY PAGE
+// ==========================================
+
 export function MyOrders() {
   const [orders, setOrders] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [statusFilter, setStatusFilter] = useState("All");
+  const [searchQuery, setSearchQuery] = useState("");
 
   useEffect(() => {
     api
       .get("/orders/my")
-      .then(({ data }) => setOrders(data))
-      .catch(() => setError("Unable to load orders."));
+      .then(({ data }) => {
+        setOrders(Array.isArray(data) ? data : data?.orders || []);
+        setError("");
+      })
+      .catch(() => setError("Unable to load orders."))
+      .finally(() => setLoading(false));
   }, []);
 
+  const filteredOrders = useMemo(() => {
+    return orders.filter((o) => {
+      const matchesStatus =
+        statusFilter === "All" ||
+        String(o.status || "").toLowerCase() === statusFilter.toLowerCase();
+
+      if (!matchesStatus) return false;
+
+      const q = searchQuery.trim().toLowerCase();
+      if (!q) return true;
+
+      const matchesId = o._id?.toLowerCase().includes(q);
+      const matchesItem = (o.items || []).some((item) =>
+        item.name?.toLowerCase().includes(q),
+      );
+      return matchesId || matchesItem;
+    });
+  }, [orders, statusFilter, searchQuery]);
+
+  const totalSpent = orders.reduce(
+    (sum, o) =>
+      String(o.status).toLowerCase() !== "cancelled"
+        ? sum + Number(o.total || 0)
+        : sum,
+    0,
+  );
+
   return (
-    <main className="container page-section orders-page">
-      <div className="my-orders-heading">
-        <div>
-          <p className="eyebrow">YOUR ACCOUNT / ORDER HISTORY</p>
-          <h1 className="page-heading">
-            Your orders<span>.</span>
-          </h1>
-          <p className="my-orders-subtitle">
-            Everything you've chosen, all in one place.
+    <main className="ss-ord-page">
+      <div className="ss-ord-wrap">
+        {/* Top Breadcrumb */}
+        <div className="ss-ord-topbar">
+          <nav className="ss-ord-breadcrumb" aria-label="Breadcrumb">
+            <Link to="/">Home</Link>
+            <ChevronRight size={14} />
+            <Link to="/profile">Account</Link>
+            <ChevronRight size={14} />
+            <strong>Your Orders</strong>
+          </nav>
+
+          <Link to="/my-emi-applications" className="ss-ord-emi-link">
+            <CreditCard size={15} />
+            <span>My EMI Applications</span>
+          </Link>
+        </div>
+
+        {/* Dark Slate Account Header */}
+        <header className="ss-orders-hero">
+          <div>
+            <span className="ss-conf-kicker">
+              <ShoppingBag size={13} /> ORDER HISTORY & TRACKING
+            </span>
+            <h1>Your Orders</h1>
+            <p>
+              Track active shipments, review past purchases, and view order
+              receipts.
+            </p>
+          </div>
+
+          {!error && orders.length > 0 && (
+            <div className="ss-orders-stats">
+              <div className="ss-ostat">
+                <span>TOTAL ORDERS</span>
+                <strong>{orders.length.toString().padStart(2, "0")}</strong>
+              </div>
+              <div className="ss-ostat-divider" />
+              <div className="ss-ostat">
+                <span>TOTAL SPENT</span>
+                <strong>{money(totalSpent)}</strong>
+              </div>
+            </div>
+          )}
+        </header>
+
+        {error && (
+          <p className="ss-ord-error-banner" role="alert">
+            <AlertCircle size={16} />
+            <span>{error}</span>
           </p>
-        </div>
+        )}
 
-        <div className="my-orders-heading-icon">
-          <ShoppingBag size={23} strokeWidth={1.4} />
-        </div>
-      </div>
+        {/* Filter Tabs + Search Bar */}
+        {!loading && orders.length > 0 && (
+          <div className="ss-orders-toolbar">
+            <div className="ss-status-tabs">
+              {[
+                "All",
+                "Placed",
+                "Processing",
+                "Shipped",
+                "Delivered",
+                "Cancelled",
+              ].map((tab) => (
+                <button
+                  key={tab}
+                  type="button"
+                  className={`ss-status-tab ${
+                    statusFilter === tab ? "active" : ""
+                  }`}
+                  onClick={() => setStatusFilter(tab)}
+                >
+                  {tab}
+                </button>
+              ))}
+            </div>
 
-      {error && <p className="notice error">{error}</p>}
-
-      {!error && orders.length > 0 && (
-        <div className="my-orders-overview">
-          <div>
-            <span className="my-orders-overview-label">TOTAL ORDERS</span>
-            <strong>{orders.length.toString().padStart(2, "0")}</strong>
+            <div className="ss-order-search">
+              <Search size={15} />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search by product or Order ID..."
+                aria-label="Search orders"
+              />
+            </div>
           </div>
-          <div>
-            <span className="my-orders-overview-label">MOST RECENT</span>
-            <strong>
-              {new Date(orders[0].createdAt).toLocaleDateString("en-IN", {
-                day: "numeric",
-                month: "short",
-                year: "numeric",
-              })}
-            </strong>
-          </div>
-        </div>
-      )}
+        )}
 
-      {orders.length > 0 && (
-        <section className="my-orders-list">
-          <div className="my-orders-list-heading">
-            <h2>Order history</h2>
-            <span>{orders.length} records</span>
-          </div>
-
-          {orders.map((o) => (
-            <article className="order-card order-card-premium" key={o._id}>
-              <div className="order-card-top">
-                <div className="order-card-date">
-                  <div className="order-card-icon">
-                    <Package size={20} strokeWidth={1.5} />
-                  </div>
-                  <div>
-                    <p className="eyebrow">ORDER PLACED</p>
-                    <strong>
-                      {new Date(o.createdAt).toLocaleDateString("en-IN", {
-                        day: "numeric",
-                        month: "long",
-                        year: "numeric",
-                      })}
-                    </strong>
-                  </div>
-                </div>
-
-                <span className="status-pill orders-status-pill">
-                  {o.status}
-                </span>
-              </div>
-
-              <div className="order-card-reference">
-                <span>ORDER REFERENCE</span>
-                <strong>#{o._id}</strong>
-              </div>
-
-              <div className="order-products order-products-premium">
-                {o.items.map((i, index) => (
-                  <div className="order-product-row" key={i._id || index}>
-                    <div className="order-product-details">
-                      <span className="order-product-bullet" />
-                      <span>{i.name}</span>
+        {/* Orders List */}
+        {loading ? (
+          <section className="ss-ord-state-card">
+            <div className="ss-state-ico">
+              <Package size={26} />
+            </div>
+            <h2>Loading your order history...</h2>
+          </section>
+        ) : filteredOrders.length > 0 ? (
+          <section className="ss-orders-stack">
+            {filteredOrders.map((o) => (
+              <article className="ss-order-box" key={o._id}>
+                {/* Amazon/Flipkart-Style Metadata Top Header */}
+                <div className="ss-order-box-header">
+                  <div className="ss-order-meta-group">
+                    <div>
+                      <span>ORDER PLACED</span>
+                      <strong>
+                        {new Date(o.createdAt).toLocaleDateString("en-IN", {
+                          day: "numeric",
+                          month: "short",
+                          year: "numeric",
+                        })}
+                      </strong>
                     </div>
-                    <span className="order-product-quantity">
-                      Qty {i.quantity}
+
+                    <div>
+                      <span>TOTAL</span>
+                      <strong>{money(o.total)}</strong>
+                    </div>
+
+                    <div>
+                      <span>PAYMENT</span>
+                      <strong>{formatPayment(o.paymentMethod)}</strong>
+                    </div>
+                  </div>
+
+                  <div className="ss-order-id-group">
+                    <span>ORDER # {o._id.slice(-8).toUpperCase()}</span>
+                    <span
+                      className={`ss-pill-status ss-st-${String(o.status)
+                        .toLowerCase()
+                        .replace(/[^a-z]+/g, "-")}`}
+                    >
+                      {o.status}
                     </span>
                   </div>
-                ))}
-              </div>
-
-              <div className="order-card-bottom">
-                <div className="order-card-total">
-                  <span>ORDER TOTAL</span>
-                  <strong>{money(o.total)}</strong>
                 </div>
 
-                <Link to={`/orders/${o._id}`} className="order-view-details">
-                  View details <ArrowRight size={15} />
-                </Link>
+                {/* Order Items Body */}
+                <div className="ss-order-box-body">
+                  <div className="ss-order-items-col">
+                    {(o.items || []).map((item, idx) => (
+                      <div className="ss-order-line" key={item._id || idx}>
+                        {item.image ? (
+                          <img
+                            src={item.image}
+                            alt={item.name}
+                            className="ss-order-line-img"
+                          />
+                        ) : (
+                          <div className="ss-order-line-ico">
+                            <Package size={18} />
+                          </div>
+                        )}
+
+                        <div className="ss-order-line-info">
+                          <strong>{item.name}</strong>
+                          <span>
+                            Qty: {item.quantity}
+                            {item.size ? ` · Variant: ${item.size}` : ""}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="ss-order-box-actions">
+                    <Link to={`/orders/${o._id}`} className="ss-view-ord-btn">
+                      <span>Track & View Details</span>
+                      <ArrowRight size={15} />
+                    </Link>
+                  </div>
+                </div>
+              </article>
+            ))}
+          </section>
+        ) : !error && orders.length > 0 ? (
+          <section className="ss-ord-state-card">
+            <h3>No matching orders found</h3>
+            <p>Try switching the status tab or clearing your search query.</p>
+            <button
+              type="button"
+              className="ss-ord-dark-btn"
+              onClick={() => {
+                setStatusFilter("All");
+                setSearchQuery("");
+              }}
+            >
+              Reset Filters
+            </button>
+          </section>
+        ) : (
+          !error && (
+            <section className="ss-ord-state-card">
+              <div className="ss-state-ico">
+                <ShoppingBag size={28} />
               </div>
-            </article>
-          ))}
-        </section>
-      )}
+              <span className="ss-ord-eyebrow">NO ORDERS YET</span>
+              <h2>Your order history is empty</h2>
+              <p>
+                Explore laptops, smartphones, and audio gear to place your first
+                order.
+              </p>
+              <Link to="/shop" className="ss-ord-dark-btn">
+                <span>Explore Store</span>
+                <ArrowRight size={16} />
+              </Link>
+            </section>
+          )
+        )}
 
-      {!orders.length && !error && (
-        <section className="my-orders-empty">
-          <div className="my-orders-empty-icon">
-            <ShoppingBag size={30} strokeWidth={1.4} />
-          </div>
-          <p className="eyebrow">A FRESH START</p>
-          <h2>No orders just yet.</h2>
-          <p>Your next favourite piece might be waiting in the collection.</p>
-          <Link to="/shop" className="button button-dark">
-            Explore the collection <ArrowRight size={16} />
-          </Link>
-        </section>
-      )}
-
-      <div className="my-orders-help">
-        <Truck size={18} strokeWidth={1.5} />
-        <p>
-          <strong>Need a hand?</strong>
-          <span>Your order reference can help you with future enquiries.</span>
-        </p>
+        {/* Help Footer Strip */}
+        <div className="ss-ord-help-strip">
+          <Truck size={18} />
+          <p>
+            <strong>Need help with delivery or returns?</strong> Open any order
+            above to copy your Order Reference ID for quick assistance.
+          </p>
+        </div>
       </div>
     </main>
   );

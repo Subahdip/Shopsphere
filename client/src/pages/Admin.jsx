@@ -1,42 +1,40 @@
-import React, { useEffect, useState } from "react";
-
+import React, { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import {
-  Package,
-  ShoppingBag,
-  IndianRupee,
-  Boxes,
-  Plus,
-  Pencil,
-  Trash2,
-  X,
-  Save,
-  RefreshCw,
+  AlertCircle,
   ArrowUpRight,
+  Boxes,
+  CheckCircle2,
+  ChevronRight,
   ClipboardList,
   Image as ImageIcon,
+  IndianRupee,
+  Package,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Save,
+  Search,
+  ShieldCheck,
+  ShoppingBag,
+  Sparkles,
   Star,
+  Trash2,
   TrendingUp,
+  X,
 } from "lucide-react";
 
 import api from "../services/api";
 
 const blank = {
   name: "",
-
   slug: "",
-
   description: "",
-
   category: "Mobile",
-
   price: "",
-
   image: "",
-
   sizes: "",
-
   stock: "0",
-
   featured: false,
 };
 
@@ -44,33 +42,34 @@ const money = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
 export default function Admin() {
   const [products, setProducts] = useState([]);
-
   const [orders, setOrders] = useState([]);
-
   const [form, setForm] = useState(blank);
-
   const [editing, setEditing] = useState(null);
-
   const [message, setMessage] = useState("");
-
   const [error, setError] = useState("");
-
   const [saving, setSaving] = useState(false);
+  const [loadingData, setLoadingData] = useState(true);
+
+  // Table search & filter states
+  const [productQuery, setProductQuery] = useState("");
+  const [productCatFilter, setProductCatFilter] = useState("All");
+  const [orderStatusFilter, setOrderStatusFilter] = useState("All");
 
   async function load() {
+    setLoadingData(true);
     try {
       const [p, o] = await Promise.all([
         api.get("/products"),
-
         api.get("/orders"),
       ]);
 
       setProducts(Array.isArray(p.data) ? p.data : p.data?.products || []);
       setOrders(Array.isArray(o.data) ? o.data : o.data?.orders || []);
-
       setError("");
     } catch (err) {
       setError(err.response?.data?.message || "Could not load admin data.");
+    } finally {
+      setLoadingData(false);
     }
   }
 
@@ -80,10 +79,8 @@ export default function Admin() {
 
   function change(e) {
     const { name, value, type, checked } = e.target;
-
     setForm((f) => ({
       ...f,
-
       [name]: type === "checkbox" ? checked : value,
     }));
   }
@@ -109,11 +106,8 @@ export default function Admin() {
 
   function cancelEdit() {
     setEditing(null);
-
     setForm(blank);
-
     setError("");
-
     setMessage("");
   }
 
@@ -181,7 +175,11 @@ export default function Admin() {
         await api.post("/products", payload);
       }
 
-      setMessage(editing ? "Product updated." : "Product created.");
+      setMessage(
+        editing
+          ? "Product updated successfully."
+          : "Product created and added to catalog.",
+      );
       setForm(blank);
       setEditing(null);
       await load();
@@ -198,17 +196,14 @@ export default function Admin() {
   }
 
   async function remove(id) {
-    if (!window.confirm("Delete this product?")) return;
+    if (!window.confirm("Delete this product permanently?")) return;
 
     setError("");
-
     setMessage("");
 
     try {
       await api.delete(`/products/${id}`);
-
-      setMessage("Product deleted.");
-
+      setMessage("Product deleted from catalog.");
       await load();
     } catch (err) {
       setError(err.response?.data?.message || "Unable to delete product.");
@@ -217,630 +212,677 @@ export default function Admin() {
 
   async function status(id, value) {
     setError("");
-
     setMessage("");
 
     try {
       await api.patch(`/orders/${id}/status`, { status: value });
-
       setOrders((old) =>
         old.map((o) => (o._id === id ? { ...o, status: value } : o)),
       );
-
-      setMessage("Order status updated.");
+      setMessage(`Order #${id.slice(-7)} updated to ${value}.`);
     } catch (err) {
       setError(err.response?.data?.message || "Could not update order status.");
     }
   }
 
+  // KPI Metrics
   const revenue = orders.reduce((sum, o) => sum + Number(o.total || 0), 0);
-
   const stockCount = products.reduce((sum, p) => sum + Number(p.stock || 0), 0);
-
   const lowStock = products.filter(
     (p) => Number(p.stock) > 0 && Number(p.stock) <= 5,
   ).length;
-
   const outOfStock = products.filter((p) => Number(p.stock) === 0).length;
 
+  // Filtered Products
+  const visibleProducts = useMemo(() => {
+    return products.filter((p) => {
+      const matchesQuery =
+        !productQuery.trim() ||
+        p.name?.toLowerCase().includes(productQuery.toLowerCase()) ||
+        p.category?.toLowerCase().includes(productQuery.toLowerCase());
+
+      if (!matchesQuery) return false;
+      if (productCatFilter === "All") return true;
+      if (productCatFilter === "Low Stock") return Number(p.stock) <= 5;
+      return p.category === productCatFilter;
+    });
+  }, [products, productQuery, productCatFilter]);
+
+  // Filtered Orders
+  const visibleOrders = useMemo(() => {
+    if (orderStatusFilter === "All") return orders;
+    return orders.filter(
+      (o) =>
+        String(o.status || "").toLowerCase() ===
+        orderStatusFilter.toLowerCase(),
+    );
+  }, [orders, orderStatusFilter]);
+
+  const formatPaymentLabel = (method) => {
+    if (method === "COD") return "Cash on Delivery";
+    if (method === "ONLINE") return "Online Payment";
+    if (method === "EMI") return "EMI Plan";
+    return method || "Unpaid";
+  };
+
   return (
-    <main className="container page-section admin-page admin-premium">
-      <header className="admin-hero">
-        <div>
-          <div className="admin-breadcrumb">
-            <span>SHOPSPHERE</span>
+    <main className="ss-adm-page">
+      <div className="ss-adm-wrap">
+        {/* Top Breadcrumb */}
+        <div className="ss-adm-topbar">
+          <nav className="ss-adm-breadcrumb" aria-label="Breadcrumb">
+            <Link to="/">Home</Link>
+            <ChevronRight size={14} />
+            <strong>Store Admin</strong>
+          </nav>
 
-            <span className="admin-breadcrumb-divider">/</span>
-
-            <span>BACK OFFICE</span>
-          </div>
-
-          <h1 className="page-heading">
-            Admin dashboard<span>.</span>
-          </h1>
-
-          <p className="admin-hero-description">
-            Manage your collection, keep track of orders, and stay on top of
-            your store.
-          </p>
+          <span className="ss-adm-role-chip">
+            <ShieldCheck size={14} />
+            <span>Store Administrator</span>
+          </span>
         </div>
 
-        <button type="button" className="admin-refresh-button" onClick={load}>
-          <RefreshCw size={15} />
-          Refresh data
-        </button>
-      </header>
-
-      {message && (
-        <div className="admin-alert admin-alert-success">
-          <span className="admin-alert-dot" />
-
-          {message}
-
-          <button
-            type="button"
-            aria-label="Dismiss message"
-            onClick={() => setMessage("")}
-          >
-            <X size={15} />
-          </button>
-        </div>
-      )}
-
-      {error && (
-        <div className="admin-alert admin-alert-error">
-          <span className="admin-alert-dot" />
-
-          {error}
-
-          <button
-            type="button"
-            aria-label="Dismiss error"
-            onClick={() => setError("")}
-          >
-            <X size={15} />
-          </button>
-        </div>
-      )}
-
-      <section className="admin-stats-grid">
-        <article className="admin-stat-card">
-          <div className="admin-stat-top">
-            <span>PRODUCTS</span>
-
-            <div className="admin-stat-icon">
-              <Package size={19} />
-            </div>
-          </div>
-
-          <strong className="admin-stat-value">{products.length}</strong>
-
-          <div className="admin-stat-foot">
-            <span>Products in catalogue</span>
-
-            <ArrowUpRight size={15} />
-          </div>
-        </article>
-
-        <article className="admin-stat-card">
-          <div className="admin-stat-top">
-            <span>ORDERS</span>
-
-            <div className="admin-stat-icon">
-              <ShoppingBag size={19} />
-            </div>
-          </div>
-
-          <strong className="admin-stat-value">{orders.length}</strong>
-
-          <div className="admin-stat-foot">
-            <span>Orders recorded</span>
-
-            <ArrowUpRight size={15} />
-          </div>
-        </article>
-
-        <article className="admin-stat-card admin-stat-highlight">
-          <div className="admin-stat-top">
-            <span>ORDER VALUE*</span>
-
-            <div className="admin-stat-icon">
-              <IndianRupee size={19} />
-            </div>
-          </div>
-
-          <strong className="admin-stat-value admin-stat-money">
-            {money(revenue)}
-          </strong>
-
-          <div className="admin-stat-foot">
-            <span>Combined order totals</span>
-
-            <TrendingUp size={15} />
-          </div>
-        </article>
-
-        <article className="admin-stat-card">
-          <div className="admin-stat-top">
-            <span>ITEMS IN STOCK</span>
-
-            <div className="admin-stat-icon">
-              <Boxes size={19} />
-            </div>
-          </div>
-
-          <strong className="admin-stat-value">{stockCount}</strong>
-
-          <div className="admin-stat-foot">
-            <span>
-              {outOfStock > 0
-                ? `${outOfStock} products out of stock`
-                : lowStock > 0
-                  ? `${lowStock} products running low`
-                  : "Inventory overview"}
+        {/* Hero Header */}
+        <header className="ss-adm-hero">
+          <div>
+            <span className="ss-adm-eyebrow">
+              <Sparkles size={13} /> SHOPSPHERE SELLER & CATALOG CONSOLE
             </span>
-
-            <ArrowUpRight size={15} />
-          </div>
-        </article>
-      </section>
-
-      <section className="admin-section admin-panel" id="product-form">
-        <div className="admin-panel-heading">
-          <div className="admin-panel-title">
-            <div className="admin-panel-icon">
-              {editing ? <Pencil size={19} /> : <Plus size={20} />}
-            </div>
-
-            <div>
-              <p className="admin-section-kicker">CATALOGUE MANAGEMENT</p>
-
-              <h2>{editing ? "Edit product" : "Add a product"}</h2>
-
-              <p className="admin-section-description">
-                {editing
-                  ? "Update the details of your selected product."
-                  : "Introduce a new piece to your collection."}
-              </p>
-            </div>
+            <h1>Store Administration</h1>
+            <p>
+              Manage hardware listings, monitor inventory stock levels, and
+              fulfill customer orders.
+            </p>
           </div>
 
-          {editing && <span className="admin-edit-badge">EDITING MODE</span>}
-        </div>
-
-        <form className="admin-form admin-form-premium" onSubmit={save}>
-          <div className="admin-form-subheading">
-            <span>01</span>
-
-            <h3>Product information</h3>
-          </div>
-
-          <div className="admin-form-grid">
-            <label>
-              <span>Product name</span>
-
-              <input
-                name="name"
-                required
-                value={form.name}
-                onChange={change}
-                placeholder="e.g. Everyday linen shirt"
-              />
-            </label>
-
-            <label>
-              <span>Slug (unique)</span>
-
-              <input
-                name="slug"
-                value={form.slug}
-                onChange={change}
-                placeholder="generated-from-name"
-              />
-            </label>
-
-            <label>
-              <span>Category</span>
-
-              <select name="category" value={form.category} onChange={change}>
-                <option>Audio</option>
-
-                <option>Mobile</option>
-
-                <option>Laptop</option>
-
-                <option>Accessories</option>
-              </select>
-            </label>
-
-            <label>
-              <span>Price (₹)</span>
-
-              <input
-                name="price"
-                required
-                type="number"
-                min="0"
-                value={form.price}
-                onChange={change}
-                placeholder="0"
-              />
-            </label>
-
-            <label>
-              <span>Available stock</span>
-
-              <input
-                name="stock"
-                required
-                type="number"
-                min="0"
-                value={form.stock}
-                onChange={change}
-                placeholder="0"
-              />
-            </label>
-
-            <label>
-              <span>Available sizes</span>
-
-              <input
-                name="sizes"
-                value={form.sizes}
-                onChange={change}
-                placeholder="XS,S,M,L,XL"
-              />
-
-              <small>Separate each size with a comma.</small>
-            </label>
-
-            <label className="admin-field-full">
-              <span>Image URL</span>
-
-              <div className="admin-input-with-icon">
-                <ImageIcon size={17} />
-
-                <input
-                  name="image"
-                  required
-                  type="url"
-                  value={form.image}
-                  onChange={change}
-                  placeholder="https://example.com/product-image.jpg"
-                />
-              </div>
-            </label>
-
-            <label className="admin-field-full">
-              <span>Description</span>
-
-              <textarea
-                name="description"
-                required
-                value={form.description}
-                onChange={change}
-                rows="4"
-                placeholder="Describe the product, its fit, feel, and details..."
-              />
-            </label>
-          </div>
-
-          <label className="admin-featured-option">
-            <input
-              name="featured"
-              type="checkbox"
-              checked={!!form.featured}
-              onChange={change}
-            />
-
-            <span className="admin-featured-check">
-              <Star size={16} />
-            </span>
-
-            <span className="admin-featured-copy">
-              <strong>Feature on homepage</strong>
-
-              <small>Include this product in the featured collection.</small>
-            </span>
-          </label>
-
-          <div className="admin-form-actions">
+          <div className="ss-adm-hero-actions">
             <button
-              type="submit"
-              className="button button-dark admin-save-button"
-              disabled={saving}
+              type="button"
+              className="ss-adm-ghost-btn"
+              onClick={load}
+              disabled={loadingData}
             >
-              {saving ? (
-                <RefreshCw size={16} className="admin-spin" />
-              ) : editing ? (
-                <Save size={16} />
-              ) : (
-                <Plus size={17} />
-              )}
-
-              {saving
-                ? "Saving..."
-                : editing
-                  ? "Save changes"
-                  : "Create product"}
+              <RefreshCw
+                size={15}
+                className={loadingData ? "ss-adm-spin" : ""}
+              />
+              <span>Refresh</span>
             </button>
 
+            <button
+              type="button"
+              className="ss-adm-primary-btn"
+              onClick={() =>
+                document
+                  .getElementById("product-form")
+                  ?.scrollIntoView({ behavior: "smooth" })
+              }
+            >
+              <Plus size={16} />
+              <span>Add New Product</span>
+            </button>
+          </div>
+        </header>
+
+        {/* Feedback Banners */}
+        {message && (
+          <div className="ss-adm-alert ss-alert-ok" role="status">
+            <CheckCircle2 size={17} />
+            <span>{message}</span>
+            <button
+              type="button"
+              aria-label="Dismiss message"
+              onClick={() => setMessage("")}
+            >
+              <X size={15} />
+            </button>
+          </div>
+        )}
+
+        {error && (
+          <div className="ss-adm-alert ss-alert-err" role="alert">
+            <AlertCircle size={17} />
+            <span>{error}</span>
+            <button
+              type="button"
+              aria-label="Dismiss error"
+              onClick={() => setError("")}
+            >
+              <X size={15} />
+            </button>
+          </div>
+        )}
+
+        {/* 4 KPI Cards */}
+        <section className="ss-adm-kpis">
+          <article className="ss-kpi-card">
+            <div className="ss-kpi-top">
+              <span>CATALOGUE PRODUCTS</span>
+              <div className="ss-kpi-ico ss-ico-blue">
+                <Package size={18} />
+              </div>
+            </div>
+            <strong className="ss-kpi-val">{products.length}</strong>
+            <div className="ss-kpi-foot">
+              <span>Active store listings</span>
+              <ArrowUpRight size={14} />
+            </div>
+          </article>
+
+          <article className="ss-kpi-card">
+            <div className="ss-kpi-top">
+              <span>TOTAL ORDERS</span>
+              <div className="ss-kpi-ico ss-ico-indigo">
+                <ShoppingBag size={18} />
+              </div>
+            </div>
+            <strong className="ss-kpi-val">{orders.length}</strong>
+            <div className="ss-kpi-foot">
+              <span>Customer orders recorded</span>
+              <ArrowUpRight size={14} />
+            </div>
+          </article>
+
+          <article className="ss-kpi-card ss-kpi-dark">
+            <div className="ss-kpi-top">
+              <span>GROSS ORDER VALUE*</span>
+              <div className="ss-kpi-ico ss-ico-sky">
+                <IndianRupee size={18} />
+              </div>
+            </div>
+            <strong className="ss-kpi-val">{money(revenue)}</strong>
+            <div className="ss-kpi-foot">
+              <span>Combined order totals</span>
+              <TrendingUp size={14} />
+            </div>
+          </article>
+
+          <article className="ss-kpi-card">
+            <div className="ss-kpi-top">
+              <span>UNITS IN STOCK</span>
+              <div className="ss-kpi-ico ss-ico-emerald">
+                <Boxes size={18} />
+              </div>
+            </div>
+            <strong className="ss-kpi-val">{stockCount}</strong>
+            <div className="ss-kpi-foot">
+              <span>
+                {outOfStock > 0
+                  ? `${outOfStock} out of stock`
+                  : lowStock > 0
+                    ? `${lowStock} running low`
+                    : "All stock healthy"}
+              </span>
+              <ArrowUpRight size={14} />
+            </div>
+          </article>
+        </section>
+
+        {/* SECTION 1: ADD / EDIT PRODUCT FORM + LIVE PREVIEW */}
+        <section className="ss-adm-panel" id="product-form">
+          <div className="ss-panel-head">
+            <div className="ss-panel-title">
+              <div className="ss-panel-ico">
+                {editing ? <Pencil size={18} /> : <Plus size={19} />}
+              </div>
+              <div>
+                <span className="ss-panel-kicker">CATALOGUE MANAGEMENT</span>
+                <h2>{editing ? "Edit Product Listing" : "Add New Product"}</h2>
+              </div>
+            </div>
+
             {editing && (
-              <button
-                type="button"
-                className="button button-light admin-cancel-button"
-                onClick={cancelEdit}
-                disabled={saving}
-              >
-                Cancel edit
-              </button>
+              <span className="ss-editing-pill">EDITING PRODUCT</span>
             )}
           </div>
-        </form>
-      </section>
 
-      <section className="admin-section admin-panel">
-        <div className="admin-panel-heading">
-          <div className="admin-panel-title">
-            <div className="admin-panel-icon">
-              <Package size={19} />
+          <div className="ss-form-split">
+            <form className="ss-adm-form" onSubmit={save}>
+              <div className="ss-form-grid">
+                <label className="ss-field">
+                  <span>Product Name *</span>
+                  <input
+                    name="name"
+                    required
+                    value={form.name}
+                    onChange={change}
+                    placeholder="e.g. Sony WH-1000XM5 Wireless Headphones"
+                  />
+                </label>
+
+                <label className="ss-field">
+                  <span>URL Slug (optional)</span>
+                  <input
+                    name="slug"
+                    value={form.slug}
+                    onChange={change}
+                    placeholder="auto-generated-from-name"
+                  />
+                </label>
+
+                <label className="ss-field">
+                  <span>Category *</span>
+                  <select
+                    name="category"
+                    value={form.category}
+                    onChange={change}
+                  >
+                    <option value="Mobile">Mobile</option>
+                    <option value="Laptop">Laptop</option>
+                    <option value="Audio">Audio</option>
+                    <option value="Accessories">Accessories</option>
+                  </select>
+                </label>
+
+                <label className="ss-field">
+                  <span>Price (₹) *</span>
+                  <input
+                    name="price"
+                    required
+                    type="number"
+                    min="1"
+                    value={form.price}
+                    onChange={change}
+                    placeholder="24990"
+                  />
+                </label>
+
+                <label className="ss-field">
+                  <span>Available Stock (Units) *</span>
+                  <input
+                    name="stock"
+                    required
+                    type="number"
+                    min="0"
+                    value={form.stock}
+                    onChange={change}
+                    placeholder="15"
+                  />
+                </label>
+
+                <label className="ss-field">
+                  <span>Variants / Storage / Sizes</span>
+                  <input
+                    name="sizes"
+                    value={form.sizes}
+                    onChange={change}
+                    placeholder="e.g. 128GB, 256GB, 512GB"
+                  />
+                  <small>Comma-separated options (optional).</small>
+                </label>
+
+                <label className="ss-field ss-field-full">
+                  <span>Product Image URL *</span>
+                  <div className="ss-url-wrap">
+                    <ImageIcon size={16} />
+                    <input
+                      name="image"
+                      required
+                      type="url"
+                      value={form.image}
+                      onChange={change}
+                      placeholder="https://images.unsplash.com/..."
+                    />
+                  </div>
+                </label>
+
+                <label className="ss-field ss-field-full">
+                  <span>Product Description *</span>
+                  <textarea
+                    name="description"
+                    required
+                    value={form.description}
+                    onChange={change}
+                    rows="3"
+                    placeholder="Key specs, battery life, processor, warranty, and box contents..."
+                  />
+                </label>
+              </div>
+
+              <label className="ss-featured-toggle">
+                <input
+                  name="featured"
+                  type="checkbox"
+                  checked={!!form.featured}
+                  onChange={change}
+                />
+                <span className="ss-star-box">
+                  <Star size={15} />
+                </span>
+                <div>
+                  <strong>Feature on Homepage</strong>
+                  <small>
+                    Highlight this product in the “Deals Worth Exploring”
+                    section.
+                  </small>
+                </div>
+              </label>
+
+              <div className="ss-form-btns">
+                <button
+                  type="submit"
+                  className="ss-adm-dark-btn"
+                  disabled={saving}
+                >
+                  {saving ? (
+                    <RefreshCw size={15} className="ss-adm-spin" />
+                  ) : editing ? (
+                    <Save size={15} />
+                  ) : (
+                    <Plus size={16} />
+                  )}
+                  <span>
+                    {saving
+                      ? "Saving..."
+                      : editing
+                        ? "Save Changes"
+                        : "Create Product"}
+                  </span>
+                </button>
+
+                {editing && (
+                  <button
+                    type="button"
+                    className="ss-adm-cancel-btn"
+                    onClick={cancelEdit}
+                    disabled={saving}
+                  >
+                    Cancel Edit
+                  </button>
+                )}
+              </div>
+            </form>
+
+            {/* LIVE CARD PREVIEW */}
+            <aside className="ss-preview-card">
+              <span className="ss-preview-label">LIVE STORE PREVIEW</span>
+
+              <div className="ss-preview-img">
+                {form.image ? (
+                  <img
+                    src={form.image}
+                    alt={form.name || "Preview"}
+                    onError={(e) => {
+                      e.currentTarget.style.display = "none";
+                    }}
+                  />
+                ) : (
+                  <div className="ss-preview-placeholder">
+                    <ImageIcon size={28} />
+                    <span>Image preview appears here</span>
+                  </div>
+                )}
+                {form.featured && (
+                  <span className="ss-preview-feat">
+                    <Star size={11} /> Featured
+                  </span>
+                )}
+              </div>
+
+              <div className="ss-preview-meta">
+                <span className="ss-preview-cat">
+                  {form.category || "Category"}
+                </span>
+                <strong>{form.name || "Product Title Preview"}</strong>
+                <div className="ss-preview-bottom">
+                  <b>{money(form.price || 0)}</b>
+                  <span>{Number(form.stock || 0)} in stock</span>
+                </div>
+              </div>
+            </aside>
+          </div>
+        </section>
+
+        {/* SECTION 2: PRODUCT INVENTORY TABLE */}
+        <section className="ss-adm-panel">
+          <div className="ss-panel-head">
+            <div className="ss-panel-title">
+              <div className="ss-panel-ico">
+                <Package size={18} />
+              </div>
+              <div>
+                <span className="ss-panel-kicker">INVENTORY</span>
+                <h2>Product Catalogue ({visibleProducts.length})</h2>
+              </div>
             </div>
 
-            <div>
-              <p className="admin-section-kicker">YOUR COLLECTION</p>
+            {/* Search & Category Filter */}
+            <div className="ss-table-controls">
+              <div className="ss-table-search">
+                <Search size={15} />
+                <input
+                  type="text"
+                  value={productQuery}
+                  onChange={(e) => setProductQuery(e.target.value)}
+                  placeholder="Search products..."
+                />
+              </div>
 
-              <h2>Product inventory</h2>
-
-              <p className="admin-section-description">
-                Review stock, prices, and catalogue details.
-              </p>
+              <div className="ss-filter-pills">
+                {[
+                  "All",
+                  "Mobile",
+                  "Laptop",
+                  "Audio",
+                  "Accessories",
+                  "Low Stock",
+                ].map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    className={`ss-tab-pill ${
+                      productCatFilter === cat ? "active" : ""
+                    }`}
+                    onClick={() => setProductCatFilter(cat)}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
-          <button
-            type="button"
-            className="admin-small-action"
-            onClick={() =>
-              document
-
-                .getElementById("product-form")
-
-                ?.scrollIntoView({ behavior: "smooth" })
-            }
-          >
-            <Plus size={15} />
-            Add product
-          </button>
-        </div>
-
-        <div className="admin-table-wrap admin-table-wrap-premium">
-          <table className="admin-table admin-table-premium">
-            <thead>
-              <tr>
-                <th>PRODUCT</th>
-
-                <th>CATEGORY</th>
-
-                <th>PRICE</th>
-
-                <th>STOCK</th>
-
-                <th>ACTIONS</th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {products.map((p) => (
-                <tr key={p._id}>
-                  <td>
-                    <div className="table-product admin-table-product">
-                      <img src={p.image} alt="" />
-
-                      <div>
-                        <strong>{p.name}</strong>
-
-                        <span>
-                          {p.featured ? (
-                            <>
-                              <Star size={11} /> Featured
-                            </>
-                          ) : (
-                            "Standard listing"
-                          )}
-                        </span>
-                      </div>
-                    </div>
-                  </td>
-
-                  <td>
-                    <span className="admin-category-tag">{p.category}</span>
-                  </td>
-
-                  <td className="admin-table-price">{money(p.price)}</td>
-
-                  <td>
-                    <span
-                      className={`admin-stock-tag ${
-                        Number(p.stock) === 0
-                          ? "admin-stock-out"
-                          : Number(p.stock) <= 5
-                            ? "admin-stock-low"
-                            : "admin-stock-good"
-                      }`}
-                    >
-                      {p.stock === 0 ? "Out of stock" : `${p.stock} units`}
-                    </span>
-                  </td>
-
-                  <td>
-                    <div className="table-actions admin-table-actions">
-                      <button
-                        type="button"
-                        className="admin-edit-action"
-                        onClick={() => edit(p)}
-                        aria-label={`Edit ${p.name}`}
-                      >
-                        <Pencil size={14} />
-                        Edit
-                      </button>
-
-                      <button
-                        type="button"
-                        className="admin-delete-action"
-                        onClick={() => remove(p._id)}
-                        aria-label={`Delete ${p.name}`}
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-
-              {!products.length && (
+          <div className="ss-table-scroll">
+            <table className="ss-adm-table">
+              <thead>
                 <tr>
-                  <td colSpan="5" className="admin-table-empty">
-                    <Package size={24} />
-
-                    <span>No products found in your catalogue.</span>
-                  </td>
+                  <th>PRODUCT</th>
+                  <th>CATEGORY</th>
+                  <th>PRICE</th>
+                  <th>STOCK</th>
+                  <th className="ss-th-right">ACTIONS</th>
                 </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+              </thead>
 
-        <div className="admin-table-footer">
-          <span>
-            Showing <strong>{products.length}</strong> products
-          </span>
+              <tbody>
+                {visibleProducts.map((p) => (
+                  <tr key={p._id}>
+                    <td>
+                      <div className="ss-tbl-prod">
+                        <img src={p.image} alt={p.name} />
+                        <div>
+                          <strong>{p.name}</strong>
+                          <span>
+                            {p.featured ? (
+                              <em className="ss-feat-tag">
+                                <Star size={11} /> Featured
+                              </em>
+                            ) : (
+                              "Standard listing"
+                            )}
+                          </span>
+                        </div>
+                      </div>
+                    </td>
 
-          <span>SHOPSPHERE / INVENTORY</span>
-        </div>
-      </section>
+                    <td>
+                      <span className="ss-cat-badge">{p.category}</span>
+                    </td>
 
-      <section className="admin-section admin-panel">
-        <div className="admin-panel-heading">
-          <div className="admin-panel-title">
-            <div className="admin-panel-icon">
-              <ClipboardList size={19} />
+                    <td className="ss-tbl-price">{money(p.price)}</td>
+
+                    <td>
+                      <span
+                        className={`ss-stock-pill ${
+                          Number(p.stock) === 0
+                            ? "ss-stock-out"
+                            : Number(p.stock) <= 5
+                              ? "ss-stock-low"
+                              : "ss-stock-ok"
+                        }`}
+                      >
+                        {Number(p.stock) === 0
+                          ? "Out of stock"
+                          : `${p.stock} units`}
+                      </span>
+                    </td>
+
+                    <td>
+                      <div className="ss-tbl-actions">
+                        <button
+                          type="button"
+                          className="ss-act-edit"
+                          onClick={() => edit(p)}
+                          aria-label={`Edit ${p.name}`}
+                        >
+                          <Pencil size={13} />
+                          <span>Edit</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          className="ss-act-del"
+                          onClick={() => remove(p._id)}
+                          aria-label={`Delete ${p.name}`}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+
+                {!visibleProducts.length && (
+                  <tr>
+                    <td colSpan="5" className="ss-tbl-empty">
+                      <Package size={24} />
+                      <span>No matching products in your inventory.</span>
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        {/* SECTION 3: RECENT ORDERS TABLE */}
+        <section className="ss-adm-panel">
+          <div className="ss-panel-head">
+            <div className="ss-panel-title">
+              <div className="ss-panel-ico">
+                <ClipboardList size={18} />
+              </div>
+              <div>
+                <span className="ss-panel-kicker">FULFILMENT</span>
+                <h2>Customer Orders ({visibleOrders.length})</h2>
+              </div>
             </div>
 
-            <div>
-              <p className="admin-section-kicker">ORDER MANAGEMENT</p>
-
-              <h2>Recent orders</h2>
-
-              <p className="admin-section-description">
-                Track customer purchases and update fulfilment status.
-              </p>
+            <div className="ss-filter-pills">
+              {[
+                "All",
+                "Placed",
+                "Processing",
+                "Shipped",
+                "Delivered",
+                "Cancelled",
+              ].map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  className={`ss-tab-pill ${
+                    orderStatusFilter === st ? "active" : ""
+                  }`}
+                  onClick={() => setOrderStatusFilter(st)}
+                >
+                  {st}
+                </button>
+              ))}
             </div>
           </div>
 
-          <span className="admin-order-count">{orders.length} total</span>
-        </div>
-
-        <div className="admin-table-wrap admin-table-wrap-premium">
-          <table className="admin-table admin-table-premium admin-orders-table">
-            <thead>
-              <tr>
-                <th>ORDER / CUSTOMER</th>
-
-                <th>TOTAL</th>
-
-                <th>PAYMENT</th>
-
-                <th>STATUS</th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {orders.map((o) => (
-                <tr key={o._id}>
-                  <td>
-                    <div className="admin-order-customer">
-                      <div className="admin-order-avatar">
-                        {(o.user?.name || "C").charAt(0).toUpperCase()}
-                      </div>
-
-                      <div>
-                        <strong>#{o._id.slice(-7)}</strong>
-
-                        <span>{o.user?.name || "Customer"}</span>
-
-                        {o.user?.email && <small>{o.user.email}</small>}
-                      </div>
-                    </div>
-                  </td>
-
-                  <td className="admin-table-price">{money(o.total)}</td>
-
-                  <td>
-                    <span className="admin-payment-method">
-                      {o.paymentMethod === "COD"
-                        ? "Cash on delivery"
-                        : "Unpaid"}
-                    </span>
-                  </td>
-
-                  <td>
-                    <select
-                      className={`admin-status-select admin-status-${String(
-                        o.status,
-                      )
-                        .toLowerCase()
-
-                        .replace(/[^a-z]+/g, "-")}`}
-                      value={o.status}
-                      onChange={(e) => status(o._id, e.target.value)}
-                      aria-label={`Status for order ${o._id}`}
-                    >
-                      <option>Placed</option>
-
-                      <option>Processing</option>
-
-                      <option>Shipped</option>
-
-                      <option>Delivered</option>
-
-                      <option>Cancelled</option>
-                    </select>
-                  </td>
-                </tr>
-              ))}
-
-              {!orders.length && (
+          <div className="ss-table-scroll">
+            <table className="ss-adm-table">
+              <thead>
                 <tr>
-                  <td colSpan="4" className="admin-table-empty">
-                    <ShoppingBag size={24} />
-
-                    <span>No orders have been recorded yet.</span>
-                  </td>
+                  <th>ORDER / CUSTOMER</th>
+                  <th>TOTAL</th>
+                  <th>PAYMENT</th>
+                  <th className="ss-th-right">FULFILMENT STATUS</th>
                 </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+              </thead>
 
-        <div className="admin-table-footer">
-          <span>
-            Showing <strong>{orders.length}</strong> orders
-          </span>
+              <tbody>
+                {visibleOrders.map((o) => (
+                  <tr key={o._id}>
+                    <td>
+                      <div className="ss-ord-cust">
+                        <div className="ss-ord-avatar">
+                          {(o.user?.name || "C").charAt(0).toUpperCase()}
+                        </div>
+                        <div>
+                          <strong>#{o._id.slice(-7).toUpperCase()}</strong>
+                          <span>{o.user?.name || "Customer"}</span>
+                          {o.user?.email && <small>{o.user.email}</small>}
+                        </div>
+                      </div>
+                    </td>
 
-          <span>STATUS CHANGES ARE SAVED TO THE SERVER</span>
-        </div>
+                    <td className="ss-tbl-price">{money(o.total)}</td>
 
-        <p className="admin-revenue-note">
-          *Order value represents the sum of recorded order totals. It is not a
-          verified payment-revenue figure.
-        </p>
-      </section>
+                    <td>
+                      <span className="ss-pay-chip">
+                        {formatPaymentLabel(o.paymentMethod)}
+                      </span>
+                    </td>
 
-      <footer className="admin-page-footer">
-        <span>SHOPSPHERE ADMINISTRATION</span>
+                    <td className="ss-th-right">
+                      <select
+                        className={`ss-status-sel ss-st-${String(o.status)
+                          .toLowerCase()
+                          .replace(/[^a-z]+/g, "-")}`}
+                        value={o.status}
+                        onChange={(e) => status(o._id, e.target.value)}
+                        aria-label={`Status for order ${o._id}`}
+                      >
+                        <option>Placed</option>
+                        <option>Processing</option>
+                        <option>Shipped</option>
+                        <option>Delivered</option>
+                        <option>Cancelled</option>
+                      </select>
+                    </td>
+                  </tr>
+                ))}
 
-        <span>Manage thoughtfully. Keep things moving.</span>
-      </footer>
+                {!visibleOrders.length && (
+                  <tr>
+                    <td colSpan="4" className="ss-tbl-empty">
+                      <ShoppingBag size={24} />
+                      <span>No orders found for this filter.</span>
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          <p className="ss-adm-footnote">
+            *Gross order value reflects the sum of recorded order totals. Status
+            updates sync immediately with customer order tracking.
+          </p>
+        </section>
+      </div>
     </main>
   );
 }

@@ -1,100 +1,330 @@
 import React, { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, ShoppingBag } from "lucide-react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import {
+  AlertCircle,
+  ArrowLeft,
+  ArrowRight,
+  BadgePercent,
+  CheckCircle2,
+  ChevronRight,
+  CreditCard,
+  Package,
+  RotateCcw,
+  ShieldCheck,
+  ShoppingBag,
+  Sparkles,
+  Truck,
+  Zap,
+} from "lucide-react";
+
 import api from "../services/api";
 import { useCart } from "../components/context/CartContext";
+
 export default function ProductDetails() {
   const { id } = useParams();
+  const navigate = useNavigate();
+  const { addItem } = useCart();
+
   const [product, setProduct] = useState(null);
   const [size, setSize] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const { addItem } = useCart();
+
   useEffect(() => {
+    setProduct(null);
+    setError("");
+    setMessage("");
+
     api
       .get(`/products/${id}`)
       .then(({ data }) => {
         setProduct(data);
-        setSize(data.sizes?.[0] || "One Size");
+        setSize(data.sizes?.[0] || "Standard");
       })
       .catch(() => setError("This product could not be found."));
   }, [id]);
-  if (error)
+
+  // Estimated delivery date (+3 days)
+  const estDelivery = new Date(Date.now() + 3 * 86400000).toLocaleDateString(
+    "en-IN",
+    { weekday: "short", day: "numeric", month: "short" },
+  );
+
+  if (error) {
     return (
-      <main className="container page-section">
-        <p className="notice error">{error}</p>
-        <Link to="/shop" className="text-link">
-          Back to shop
-        </Link>
+      <main className="ss-pd-page">
+        <div className="ss-pd-wrap">
+          <section className="ss-pd-state-card">
+            <div className="ss-pd-state-ico ss-ico-err">
+              <AlertCircle size={28} />
+            </div>
+            <span className="ss-pd-eyebrow">PRODUCT UNAVAILABLE</span>
+            <h2>We couldn't find this product</h2>
+            <p>{error}</p>
+            <Link to="/shop" className="ss-pd-dark-btn">
+              <ArrowLeft size={16} />
+              <span>Back to Store</span>
+            </Link>
+          </section>
+        </div>
       </main>
     );
-  if (!product)
-    return <main className="container page-section">Loading product…</main>;
-  return (
-    <main className="container detail-page">
-      <Link to="/shop" className="back-link">
-        <ArrowLeft size={16} /> Back to collection
-      </Link>
-      <div className="detail-grid">
-        <div className="detail-image">
-          <img src={product.image} alt={product.name} />
-        </div>
-        <div className="detail-info">
-          <p className="eyebrow">{product.category} / SHOPSPHERE EDIT</p>
-          <h1>{product.name}</h1>
-          <p className="detail-price">
-            ₹{product.price.toLocaleString("en-IN")}
-          </p>
-          <p className="detail-description">{product.description}</p>
-          <div className="detail-rule" />
-          <p className="field-label">Select size</p>
-          <div className="size-options">
-            {(product.sizes?.length ? product.sizes : ["One Size"]).map((s) => (
-              <button
-                key={s}
-                onClick={() => setSize(s)}
-                className={size === s ? "selected" : ""}
-              >
-                {s}
-              </button>
-            ))}
-          </div>
-          <p className="stock-note">
-            {product.stock > 0
-              ? `${product.stock} available`
-              : "Currently out of stock"}
-          </p>
-          <button
-            className="button button-dark add-to-cart"
-            disabled={product.stock === 0}
-            onClick={() => {
-              addItem(product, size);
-              setMessage("Added to your bag.");
-            }}
-          >
-            <ShoppingBag size={17} /> Add to bag — ₹
-            {product.price.toLocaleString("en-IN")}
-          </button>
-          {message && (
-            <p className="notice success">
-              {message} <Link to="/cart">View bag</Link>
-            </p>
-          )}
+  }
 
-          <div className="detail-perks">
-            <p>
-              01 <span>Thoughtful, everyday design</span>
-            </p>
-            <p>
-              02{" "}
-              <span>
-                Secure checkout flow, payment integration coming later
-              </span>
-            </p>
-            <p>
-              03 <span>Free shipping on orders over ₹2,500</span>
-            </p>
+  if (!product) {
+    return (
+      <main className="ss-pd-page">
+        <div className="ss-pd-wrap">
+          <div className="ss-pd-skeleton">
+            <div className="ss-pd-skel-media" />
+            <div className="ss-pd-skel-info">
+              <div className="ss-skel-bar ss-w-30" />
+              <div className="ss-skel-bar ss-w-80 ss-h-lg" />
+              <div className="ss-skel-bar ss-w-45" />
+              <div className="ss-skel-bar ss-w-100 ss-h-box" />
+            </div>
           </div>
+        </div>
+      </main>
+    );
+  }
+
+  const price = Number(product.price) || 0;
+  const isOutOfStock = product.stock === 0;
+  const isLowStock =
+    typeof product.stock === "number" &&
+    product.stock > 0 &&
+    product.stock <= 5;
+  const qualifiesFreeShipping = price >= 2500;
+  const monthlyEmi = price >= 3000 ? Math.ceil(price / 6) : null;
+  const variants = product.sizes?.length ? product.sizes : ["Standard"];
+
+  const handleAddToCart = () => {
+    addItem(product, size);
+    setMessage("Added to your shopping bag.");
+  };
+
+  const handleBuyNow = () => {
+    addItem(product, size);
+    navigate("/checkout");
+  };
+
+  return (
+    <main className="ss-pd-page">
+      <div className="ss-pd-wrap">
+        {/* Top Breadcrumb Bar */}
+        <div className="ss-pd-topbar">
+          <nav className="ss-pd-breadcrumb" aria-label="Breadcrumb">
+            <Link to="/">Home</Link>
+            <ChevronRight size={14} />
+            <Link to="/shop">Store</Link>
+            {product.category && (
+              <>
+                <ChevronRight size={14} />
+                <Link
+                  to={`/shop?category=${encodeURIComponent(product.category)}`}
+                >
+                  {product.category}
+                </Link>
+              </>
+            )}
+            <ChevronRight size={14} />
+            <strong>{product.name}</strong>
+          </nav>
+
+          <Link to="/shop" className="ss-pd-back">
+            <ArrowLeft size={15} />
+            <span>Back to Store</span>
+          </Link>
+        </div>
+
+        {/* Main Product Grid */}
+        <div className="ss-pd-grid">
+          {/* LEFT: PRODUCT IMAGE STAGE */}
+          <section className="ss-pd-media-col">
+            <div className="ss-pd-image-card">
+              <div className="ss-pd-top-badges">
+                <span className="ss-pd-assured">
+                  <ShieldCheck size={13} /> ShopSphere Assured
+                </span>
+                {product.featured && (
+                  <span className="ss-pd-featured">
+                    <Sparkles size={12} /> Featured Pick
+                  </span>
+                )}
+              </div>
+
+              <div className="ss-pd-img-frame">
+                <img src={product.image} alt={product.name} />
+              </div>
+
+              {/* Compact Trust Strip Under Image */}
+              <div className="ss-pd-media-trust">
+                <div>
+                  <ShieldCheck size={16} />
+                  <span>1-Year Brand Warranty</span>
+                </div>
+                <div>
+                  <RotateCcw size={16} />
+                  <span>7-Day Easy Replacement</span>
+                </div>
+                <div>
+                  <Package size={16} />
+                  <span>100% Genuine Sealed Box</span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* RIGHT: DETAILS & BUY BOX */}
+          <section className="ss-pd-info-col">
+            <div className="ss-pd-main-card">
+              <div className="ss-pd-meta-head">
+                <span className="ss-pd-cat-tag">
+                  {product.category || "Electronics"}
+                </span>
+
+                {isOutOfStock ? (
+                  <span className="ss-stock-badge ss-st-out">Out of Stock</span>
+                ) : isLowStock ? (
+                  <span className="ss-stock-badge ss-st-low">
+                    Hurry! Only {product.stock} left
+                  </span>
+                ) : (
+                  <span className="ss-stock-badge ss-st-in">
+                    In Stock ({product.stock} available)
+                  </span>
+                )}
+              </div>
+
+              <h1 className="ss-pd-title">{product.name}</h1>
+
+              {/* Price & EMI Box */}
+              <div className="ss-pd-price-box">
+                <div className="ss-pd-price-main">
+                  <strong>₹{price.toLocaleString("en-IN")}</strong>
+                  <span>Inclusive of all taxes</span>
+                </div>
+
+                {monthlyEmi && (
+                  <div className="ss-pd-emi-pill">
+                    <CreditCard size={15} />
+                    <span>
+                      EMI starts at{" "}
+                      <strong>₹{monthlyEmi.toLocaleString("en-IN")}/mo</strong>{" "}
+                      (3–24 mo plans)
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              {/* Available Offers Strip */}
+              <div className="ss-pd-offers-box">
+                <div className="ss-offer-title">
+                  <BadgePercent size={16} />
+                  <strong>Available Offers</strong>
+                </div>
+                <ul>
+                  <li>
+                    <strong>Coupon Offer:</strong> Apply code{" "}
+                    <code>SPHERE500</code> at checkout for flat ₹500 off on
+                    orders above ₹1,999.
+                  </li>
+                  <li>
+                    <strong>Bank Offer:</strong> 10% instant discount on HDFC,
+                    SBI & ICICI credit cards.
+                  </li>
+                </ul>
+              </div>
+
+              {/* Variant / Size Selector */}
+              <div className="ss-pd-variants">
+                <div className="ss-var-head">
+                  <span>Select Option / Variant:</span>
+                  <strong>{size}</strong>
+                </div>
+
+                <div className="ss-var-pills">
+                  {variants.map((opt) => (
+                    <button
+                      key={opt}
+                      type="button"
+                      onClick={() => setSize(opt)}
+                      className={`ss-var-pill ${
+                        size === opt ? "selected" : ""
+                      }`}
+                    >
+                      {opt}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Delivery Info Row */}
+              <div className="ss-pd-delivery-box">
+                <Truck size={18} />
+                <div>
+                  <strong>
+                    {qualifiesFreeShipping
+                      ? "FREE Express Delivery"
+                      : "Standard Delivery (₹99 — Free above ₹2,500)"}
+                  </strong>
+                  <span>
+                    Estimated delivery by <b>{estDelivery}</b> · Cash on
+                    Delivery & EMI available
+                  </span>
+                </div>
+              </div>
+
+              {/* Primary Action Buttons */}
+              <div className="ss-pd-actions">
+                <button
+                  type="button"
+                  className="ss-pd-dark-btn ss-pd-add-btn"
+                  disabled={isOutOfStock}
+                  onClick={handleAddToCart}
+                >
+                  <ShoppingBag size={18} />
+                  <span>
+                    {isOutOfStock
+                      ? "Currently Out of Stock"
+                      : `Add to Bag · ₹${price.toLocaleString("en-IN")}`}
+                  </span>
+                </button>
+
+                {!isOutOfStock && (
+                  <button
+                    type="button"
+                    className="ss-pd-buy-btn"
+                    onClick={handleBuyNow}
+                  >
+                    <Zap size={17} />
+                    <span>Buy Now</span>
+                  </button>
+                )}
+              </div>
+
+              {/* Added to Cart Confirmation */}
+              {message && (
+                <div className="ss-pd-added-banner" role="status">
+                  <div className="ss-added-left">
+                    <CheckCircle2 size={17} />
+                    <span>{message}</span>
+                  </div>
+                  <Link to="/cart" className="ss-added-link">
+                    <span>View Bag</span>
+                    <ArrowRight size={14} />
+                  </Link>
+                </div>
+              )}
+
+              {/* Product Description & Highlights */}
+              <div className="ss-pd-desc-section">
+                <h2>Product Overview & Specifications</h2>
+                <p>{product.description}</p>
+              </div>
+            </div>
+          </section>
         </div>
       </div>
     </main>

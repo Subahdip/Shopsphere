@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   Minus,
@@ -9,6 +9,9 @@ import {
   ArrowLeft,
   ShieldCheck,
   Truck,
+  Tag,
+  CheckCircle2,
+  RotateCcw,
 } from "lucide-react";
 import { useCart } from "../components/context/CartContext";
 
@@ -16,218 +19,306 @@ export default function Cart() {
   const { items, subtotal, updateQuantity, removeItem } = useCart();
   const navigate = useNavigate();
 
-  const shipping = subtotal === 0 || subtotal >= 2500 ? 0 : 99;
-  const total = subtotal + shipping;
+  const [couponInput, setCouponInput] = useState("");
+  const [appliedCode, setAppliedCode] = useState("");
+  const [couponMsg, setCouponMsg] = useState("");
+
+  const FREE_SHIPPING_MIN = 2500;
+  const shipping = subtotal === 0 || subtotal >= FREE_SHIPPING_MIN ? 0 : 99;
+  const discount = appliedCode === "SPHERE500" && subtotal >= 1999 ? 500 : 0;
+  const total = Math.max(0, subtotal + shipping - discount);
   const totalQuantity = items.reduce((sum, item) => sum + item.quantity, 0);
 
+  const estDelivery = new Date(Date.now() + 3 * 86400000).toLocaleDateString(
+    "en-IN",
+    { weekday: "short", day: "numeric", month: "short" },
+  );
+
+  const applyPromo = (e) => {
+    e.preventDefault();
+    const code = couponInput.trim().toUpperCase();
+    if (!code) return;
+    if (code === "SPHERE500") {
+      if (subtotal >= 1999) {
+        setAppliedCode("SPHERE500");
+        setCouponMsg("");
+      } else {
+        setCouponMsg("Minimum order of ₹1,999 required for SPHERE500.");
+      }
+    } else {
+      setCouponMsg("Code not valid. Try SPHERE500.");
+    }
+  };
+
   return (
-    <main className="container page-section cart-page">
-      <Link to="/shop" className="cart-back-link">
-        <ArrowLeft size={16} />
-        Continue shopping
-      </Link>
+    <main className="ss-cart-page">
+      <div className="ss-cart-wrap">
+        <Link to="/shop" className="ss-back-link">
+          <ArrowLeft size={16} />
+          Continue shopping
+        </Link>
 
-      <header className="cart-heading">
-        <div>
-          <p className="eyebrow">YOUR SELECTION</p>
-          <h1 className="page-heading">
-            Your bag<span>.</span>
-          </h1>
-          <p className="cart-heading-subtitle">
-            Considered pieces. Your own kind of style.
-          </p>
-        </div>
-
-        {items.length > 0 && (
-          <div className="cart-count">
-            <ShoppingBag size={17} />
-            <span>
-              {totalQuantity} {totalQuantity === 1 ? "item" : "items"}
-            </span>
-          </div>
-        )}
-      </header>
-
-      {!items.length ? (
-        <section className="cart-empty">
-          <div className="cart-empty-icon">
-            <ShoppingBag size={31} strokeWidth={1.4} />
-          </div>
-          <p className="eyebrow">A LITTLE SPACE FOR SOMETHING NEW</p>
-          <h2>Your bag is taking a breather.</h2>
-          <p>Find something you'll love wearing on repeat.</p>
-          <Link to="/shop" className="button button-dark cart-empty-cta">
-            Explore the shop <ArrowRight size={16} />
-          </Link>
-        </section>
-      ) : (
-        <div className="cart-layout cart-layout-premium">
-          <section className="cart-items-panel">
-            <div className="cart-panel-heading">
-              <h2>Your items</h2>
-              <span>Review your selection</span>
-            </div>
-
-            <div className="cart-items cart-items-premium">
-              {items.map((item) => (
-                <article className="cart-item cart-item-premium" key={item.key}>
-                  <Link
-                    to={`/product/${item.productId}`}
-                    className="cart-product-image"
-                  >
-                    <img src={item.image} alt={item.name} />
-                  </Link>
-
-                  <div className="cart-item-info cart-item-info-premium">
-                    <div className="cart-product-top">
-                      <div>
-                        <Link
-                          to={`/product/${item.productId}`}
-                          className="product-name cart-product-name"
-                        >
-                          {item.name}
-                        </Link>
-                        <p className="cart-item-size">Size: {item.size}</p>
-                      </div>
-
-                      <strong className="cart-item-price">
-                        ₹{(item.price * item.quantity).toLocaleString("en-IN")}
-                      </strong>
-                    </div>
-
-                    <p className="cart-unit-price">
-                      ₹{item.price.toLocaleString("en-IN")} per item
-                    </p>
-
-                    <div className="cart-item-bottom">
-                      <div className="quantity-control cart-quantity-premium">
-                        <button
-                          type="button"
-                          aria-label="Decrease quantity"
-                          onClick={() =>
-                            item.quantity === 1
-                              ? removeItem(item.key)
-                              : updateQuantity(item.key, item.quantity - 1)
-                          }
-                        >
-                          <Minus size={13} />
-                        </button>
-
-                        <span>{item.quantity}</span>
-
-                        <button
-                          type="button"
-                          aria-label="Increase quantity"
-                          disabled={item.quantity >= item.stock}
-                          onClick={() =>
-                            updateQuantity(item.key, item.quantity + 1)
-                          }
-                        >
-                          <Plus size={13} />
-                        </button>
-                      </div>
-
-                      <button
-                        type="button"
-                        className="cart-remove-premium"
-                        onClick={() => removeItem(item.key)}
-                        aria-label={`Remove ${item.name} from bag`}
-                      >
-                        <Trash2 size={14} />
-                        <span>Remove</span>
-                      </button>
-                    </div>
-
-                    {item.quantity >= item.stock && (
-                      <p className="cart-stock-note">
-                        You've reached the available stock.
-                      </p>
-                    )}
-                  </div>
-                </article>
-              ))}
-            </div>
-
-            <div className="cart-delivery-note">
-              <Truck size={19} strokeWidth={1.5} />
-              <div>
-                <strong>A little perk for your order</strong>
-                <p>Enjoy free shipping on orders of ₹2,500 or more.</p>
-              </div>
-            </div>
-          </section>
-
-          <aside className="summary-card cart-summary-premium">
-            <div className="cart-summary-heading">
-              <p className="eyebrow">THE FINAL DETAILS</p>
-              <h2>Order summary</h2>
-            </div>
-
-            <div className="cart-summary-items">
-              <div className="summary-line">
-                <span>Subtotal ({totalQuantity} items)</span>
-                <span>₹{subtotal.toLocaleString("en-IN")}</span>
-              </div>
-
-              <div className="summary-line">
-                <span>Shipping</span>
-                <span className={shipping === 0 ? "cart-free-shipping" : ""}>
-                  {shipping === 0 ? "FREE" : `₹${shipping}`}
+        <header className="ss-cart-header">
+          <div>
+            <span className="ss-cart-eyebrow">SHOPSPHERE CART</span>
+            <h1>
+              Your Bag{" "}
+              {items.length > 0 && (
+                <span>
+                  ({totalQuantity} {totalQuantity === 1 ? "item" : "items"})
                 </span>
-              </div>
-            </div>
+              )}
+            </h1>
+          </div>
 
-            {subtotal > 0 && subtotal < 2500 && (
-              <div className="cart-shipping-progress">
-                <p>
-                  You're ₹{(2500 - subtotal).toLocaleString("en-IN")} away from
-                  free shipping.
-                </p>
-                <div className="cart-progress-track">
-                  <div
-                    className="cart-progress-fill"
-                    style={{
-                      width: `${Math.min((subtotal / 2500) * 100, 100)}%`,
-                    }}
-                  />
+          {items.length > 0 && (
+            <div className="ss-delivery-pill">
+              <Truck size={15} />
+              <span>Est. delivery by {estDelivery}</span>
+            </div>
+          )}
+        </header>
+
+        {!items.length ? (
+          <section className="ss-cart-empty">
+            <div className="ss-empty-circle">
+              <ShoppingBag size={30} strokeWidth={1.5} />
+            </div>
+            <h2>Your bag is currently empty</h2>
+            <p>
+              Explore laptops, smartphones, and audio gear curated for your
+              setup.
+            </p>
+            <Link to="/shop" className="ss-dark-btn">
+              Explore the store <ArrowRight size={16} />
+            </Link>
+          </section>
+        ) : (
+          <div className="ss-cart-layout">
+            {/* LEFT: ITEMS & SHIPPING BAR */}
+            <section className="ss-cart-main">
+              {/* Free Shipping Progress Strip */}
+              <div className="ss-ship-banner">
+                {subtotal >= FREE_SHIPPING_MIN ? (
+                  <div className="ss-ship-done">
+                    <CheckCircle2 size={16} />
+                    <span>
+                      Your order qualifies for{" "}
+                      <strong>FREE Express Delivery</strong>.
+                    </span>
+                  </div>
+                ) : (
+                  <div className="ss-ship-progress-wrap">
+                    <p>
+                      Add{" "}
+                      <strong>
+                        ₹
+                        {(FREE_SHIPPING_MIN - subtotal).toLocaleString("en-IN")}
+                      </strong>{" "}
+                      more to unlock <strong>FREE Shipping</strong>.
+                    </p>
+                    <div className="ss-bar-track">
+                      <div
+                        className="ss-bar-fill"
+                        style={{
+                          width: `${Math.min(
+                            (subtotal / FREE_SHIPPING_MIN) * 100,
+                            100,
+                          )}%`,
+                        }}
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Items */}
+              <div className="ss-items-list">
+                {items.map((item) => (
+                  <article className="ss-cart-row" key={item.key}>
+                    <Link
+                      to={`/product/${item.productId}`}
+                      className="ss-row-thumb"
+                    >
+                      <img src={item.image} alt={item.name} />
+                    </Link>
+
+                    <div className="ss-row-body">
+                      <div className="ss-row-top">
+                        <div>
+                          <Link
+                            to={`/product/${item.productId}`}
+                            className="ss-row-title"
+                          >
+                            {item.name}
+                          </Link>
+                          <div className="ss-row-tags">
+                            <span className="ss-in-stock">In Stock</span>
+                            {item.size && (
+                              <span className="ss-variant-tag">
+                                Variant: {item.size}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="ss-row-pricing">
+                          <strong>
+                            ₹
+                            {(item.price * item.quantity).toLocaleString(
+                              "en-IN",
+                            )}
+                          </strong>
+                          {item.quantity > 1 && (
+                            <span>
+                              ₹{item.price.toLocaleString("en-IN")} each
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="ss-row-controls">
+                        <div className="ss-stepper">
+                          <button
+                            type="button"
+                            aria-label="Decrease quantity"
+                            onClick={() =>
+                              item.quantity === 1
+                                ? removeItem(item.key)
+                                : updateQuantity(item.key, item.quantity - 1)
+                            }
+                          >
+                            <Minus size={13} />
+                          </button>
+                          <span>{item.quantity}</span>
+                          <button
+                            type="button"
+                            aria-label="Increase quantity"
+                            disabled={item.quantity >= item.stock}
+                            onClick={() =>
+                              updateQuantity(item.key, item.quantity + 1)
+                            }
+                          >
+                            <Plus size={13} />
+                          </button>
+                        </div>
+
+                        <button
+                          type="button"
+                          className="ss-remove-btn"
+                          onClick={() => removeItem(item.key)}
+                        >
+                          <Trash2 size={14} />
+                          <span>Remove</span>
+                        </button>
+                      </div>
+
+                      {item.quantity >= item.stock && (
+                        <p className="ss-stock-cap">
+                          Max available stock reached ({item.stock}).
+                        </p>
+                      )}
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </section>
+
+            {/* RIGHT: ORDER SUMMARY & PROMO */}
+            <aside className="ss-cart-sidebar">
+              {/* Promo Code Card */}
+              <div className="ss-summary-box">
+                <div className="ss-promo-label">
+                  <Tag size={15} />
+                  <span>Promo Code</span>
+                </div>
+
+                {appliedCode ? (
+                  <div className="ss-promo-applied">
+                    <span>
+                      <strong>{appliedCode}</strong> applied (−₹500)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAppliedCode("");
+                        setCouponInput("");
+                      }}
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ) : (
+                  <form className="ss-promo-form" onSubmit={applyPromo}>
+                    <input
+                      type="text"
+                      placeholder="Try SPHERE500"
+                      value={couponInput}
+                      onChange={(e) => setCouponInput(e.target.value)}
+                    />
+                    <button type="submit">Apply</button>
+                  </form>
+                )}
+
+                {couponMsg && <p className="ss-promo-err">{couponMsg}</p>}
+              </div>
+
+              {/* Summary Card */}
+              <div className="ss-summary-box">
+                <h2>Order Summary</h2>
+
+                <div className="ss-summary-lines">
+                  <div className="ss-line">
+                    <span>Subtotal ({totalQuantity} items)</span>
+                    <span>₹{subtotal.toLocaleString("en-IN")}</span>
+                  </div>
+
+                  {discount > 0 && (
+                    <div className="ss-line ss-discount-line">
+                      <span>Promo Discount</span>
+                      <span>− ₹{discount.toLocaleString("en-IN")}</span>
+                    </div>
+                  )}
+
+                  <div className="ss-line">
+                    <span>Shipping</span>
+                    <span className={shipping === 0 ? "ss-free-badge" : ""}>
+                      {shipping === 0 ? "FREE" : `₹${shipping}`}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="ss-total-block">
+                  <div>
+                    <strong>Total</strong>
+                    <span>Inclusive of taxes</span>
+                  </div>
+                  <strong>₹{total.toLocaleString("en-IN")}</strong>
+                </div>
+
+                <button
+                  type="button"
+                  className="ss-dark-btn ss-checkout-full"
+                  onClick={() => navigate("/checkout")}
+                >
+                  Proceed to Checkout <ArrowRight size={17} />
+                </button>
+
+                <div className="ss-summary-perks">
+                  <div>
+                    <ShieldCheck size={15} />
+                    <span>Secure checkout & buyer protection</span>
+                  </div>
+                  <div>
+                    <RotateCcw size={15} />
+                    <span>7-day hassle-free replacement</span>
+                  </div>
                 </div>
               </div>
-            )}
-
-            {subtotal >= 2500 && (
-              <div className="cart-free-message">
-                <Truck size={15} />
-                You've unlocked free shipping!
-              </div>
-            )}
-
-            <div className="summary-line total-line cart-total-premium">
-              <div>
-                <strong>Total</strong>
-                <p>Inclusive of applicable charges</p>
-              </div>
-              <strong>₹{total.toLocaleString("en-IN")}</strong>
-            </div>
-
-            <button
-              type="button"
-              className="button button-dark full-button cart-checkout-button"
-              onClick={() => navigate("/checkout")}
-            >
-              Continue to checkout <ArrowRight size={17} />
-            </button>
-
-            <p className="cart-payment-note">
-              Payment is not collected online yet.
-            </p>
-
-            <div className="cart-secure-note">
-              <ShieldCheck size={16} />
-              <span>Your selection is ready when you are.</span>
-            </div>
-          </aside>
-        </div>
-      )}
+            </aside>
+          </div>
+        )}
+      </div>
     </main>
   );
 }
