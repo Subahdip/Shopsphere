@@ -12,7 +12,12 @@ const productSchema = new mongoose.Schema(
     },
     price: { type: Number, required: true, min: 0 },
     image: { type: String, required: true },
-    sizes: [{ type: String }],
+    sizes: [{ type: String, trim: true }],
+    variantPrices: {
+      type: Map,
+      of: Number,
+      default: {},
+    },
     stock: { type: Number, required: true, min: 0, default: 0 },
     featured: { type: Boolean, default: false },
   },

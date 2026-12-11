@@ -5,7 +5,9 @@ import React, {
   useMemo,
   useState,
 } from "react";
+
 const CartContext = createContext(null);
+
 const readCart = () => {
   try {
     return JSON.parse(localStorage.getItem("shopsphere_cart")) || [];
@@ -13,12 +15,15 @@ const readCart = () => {
     return [];
   }
 };
+
 export function CartProvider({ children }) {
   const [items, setItems] = useState(readCart);
+
   useEffect(
     () => localStorage.setItem("shopsphere_cart", JSON.stringify(items)),
     [items],
   );
+
   const addItem = (
     product,
     size = product.sizes?.[0] || "One Size",
@@ -26,12 +31,19 @@ export function CartProvider({ children }) {
   ) =>
     setItems((current) => {
       const key = `${product._id}-${size}`;
+      const rawVariantPrice = size ? product.variantPrices?.[size] : undefined;
+      const unitPrice =
+        Number.isFinite(Number(rawVariantPrice)) && Number(rawVariantPrice) > 0
+          ? Number(rawVariantPrice)
+          : Number(product.price) || 0;
+
       const found = current.find((item) => item.key === key);
       if (found)
         return current.map((item) =>
           item.key === key
             ? {
                 ...item,
+                price: unitPrice,
                 quantity: Math.min(item.quantity + quantity, product.stock),
               }
             : item,
@@ -43,13 +55,14 @@ export function CartProvider({ children }) {
           productId: product._id,
           name: product.name,
           image: product.image,
-          price: product.price,
+          price: unitPrice,
           stock: product.stock,
           size,
           quantity: Math.min(quantity, product.stock),
         },
       ];
     });
+
   const updateQuantity = (key, quantity) =>
     setItems((current) =>
       current.map((item) =>
@@ -64,14 +77,18 @@ export function CartProvider({ children }) {
           : item,
       ),
     );
+
   const removeItem = (key) =>
     setItems((current) => current.filter((item) => item.key !== key));
+
   const clearCart = () => setItems([]);
+
   const subtotal = items.reduce(
     (sum, item) => sum + item.price * item.quantity,
     0,
   );
   const count = items.reduce((sum, item) => sum + item.quantity, 0);
+
   const value = useMemo(
     () => ({
       items,
@@ -84,8 +101,10 @@ export function CartProvider({ children }) {
     }),
     [items, subtotal, count],
   );
+
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }
+
 export function useCart() {
   return useContext(CartContext);
 }

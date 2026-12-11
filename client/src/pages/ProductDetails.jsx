@@ -89,7 +89,12 @@ export default function ProductDetails() {
     );
   }
 
-  const price = Number(product.price) || 0;
+  const rawVariantPrice = size ? product.variantPrices?.[size] : undefined;
+  const price =
+    Number.isFinite(Number(rawVariantPrice)) && Number(rawVariantPrice) > 0
+      ? Number(rawVariantPrice)
+      : Number(product.price) || 0;
+
   const isOutOfStock = product.stock === 0;
   const isLowStock =
     typeof product.stock === "number" &&
@@ -99,13 +104,18 @@ export default function ProductDetails() {
   const monthlyEmi = price >= 3000 ? Math.ceil(price / 6) : null;
   const variants = product.sizes?.length ? product.sizes : ["Standard"];
 
+  const productWithSelectedVariantPrice = {
+    ...product,
+    price,
+  };
+
   const handleAddToCart = () => {
-    addItem(product, size);
-    setMessage("Added to your shopping bag.");
+    addItem(productWithSelectedVariantPrice, size);
+    setMessage(`Added (${size}) to your shopping bag.`);
   };
 
   const handleBuyNow = () => {
-    addItem(product, size);
+    addItem(productWithSelectedVariantPrice, size);
     navigate("/checkout");
   };
 
@@ -249,7 +259,10 @@ export default function ProductDetails() {
                     <button
                       key={opt}
                       type="button"
-                      onClick={() => setSize(opt)}
+                      onClick={() => {
+                        setSize(opt);
+                        setMessage("");
+                      }}
                       className={`ss-var-pill ${
                         size === opt ? "selected" : ""
                       }`}

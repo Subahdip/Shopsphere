@@ -89,10 +89,22 @@ export default function Admin() {
 
   function edit(p) {
     setEditing(p._id);
+
+    const formattedSizes = Array.isArray(p.sizes)
+      ? p.sizes
+          .map((sz) => {
+            const vp = p.variantPrices?.[sz];
+            return Number.isFinite(Number(vp)) && Number(vp) > 0
+              ? `${sz}:${vp}`
+              : sz;
+          })
+          .join(", ")
+      : "";
+
     setForm({
       ...blank,
       ...p,
-      sizes: Array.isArray(p.sizes) ? p.sizes.join(",") : "",
+      sizes: formattedSizes,
       price: String(p.price ?? ""),
       stock: String(p.stock ?? 0),
       category: p.category || "Mobile",
@@ -149,6 +161,23 @@ export default function Admin() {
 
     setSaving(true);
 
+    const parsedSizes = [];
+    const parsedVariantPrices = {};
+
+    String(form.sizes || "")
+      .split(",")
+      .map((entry) => entry.trim())
+      .filter(Boolean)
+      .forEach((entry) => {
+        const [labelPart, pricePart] = entry.split(":").map((s) => s.trim());
+        if (!labelPart) return;
+        parsedSizes.push(labelPart);
+        const numPrice = Number(pricePart);
+        if (pricePart && Number.isFinite(numPrice) && numPrice > 0) {
+          parsedVariantPrices[labelPart] = numPrice;
+        }
+      });
+
     const payload = {
       name: form.name.trim(),
       slug:
@@ -162,10 +191,8 @@ export default function Admin() {
       category: form.category,
       price: Number(form.price),
       image: form.image.trim(),
-      sizes: String(form.sizes || "")
-        .split(",")
-        .map((size) => size.trim())
-        .filter(Boolean),
+      sizes: parsedSizes,
+      variantPrices: parsedVariantPrices,
       stock: Number(form.stock),
       featured: Boolean(form.featured),
     };
@@ -477,7 +504,7 @@ export default function Admin() {
                 </label>
 
                 <label className="ss-field">
-                  <span>Price (₹) *</span>
+                  <span>Base Price (₹) *</span>
                   <input
                     name="price"
                     required
@@ -503,14 +530,17 @@ export default function Admin() {
                 </label>
 
                 <label className="ss-field">
-                  <span>Variants / Storage / Sizes</span>
+                  <span>Variants & Prices (Variant:Price)</span>
                   <input
                     name="sizes"
                     value={form.sizes}
                     onChange={change}
-                    placeholder="e.g. 128GB, 256GB, 512GB"
+                    placeholder="e.g. 128GB:69999, 256GB:79999"
                   />
-                  <small>Comma-separated options (optional).</small>
+                  <small>
+                    Use <code>Variant:Price</code> for different prices, or
+                    plain <code>128GB, 256GB</code> for base price.
+                  </small>
                 </label>
 
                 <label className="ss-field ss-field-full">

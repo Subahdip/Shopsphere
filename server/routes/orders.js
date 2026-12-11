@@ -21,11 +21,9 @@ router.post("/", protect, async (req, res, next) => {
     }
 
     if (paymentMethod === "ONLINE" && !String(paymentId || "").trim()) {
-      return res
-        .status(400)
-        .json({
-          message: "Online payment must be completed before placing the order.",
-        });
+      return res.status(400).json({
+        message: "Online payment must be completed before placing the order.",
+      });
     }
 
     const requiredFields = [
@@ -78,15 +76,28 @@ router.post("/", protect, async (req, res, next) => {
           .json({ message: `Invalid size for ${product.name}.` });
       }
 
+      const selectedSize = item.size || "One Size";
+      const rawVariantPrice =
+        item.size && product.variantPrices?.get
+          ? product.variantPrices.get(item.size)
+          : item.size && product.variantPrices
+            ? product.variantPrices[item.size]
+            : undefined;
+
+      const unitPrice =
+        Number.isFinite(Number(rawVariantPrice)) && Number(rawVariantPrice) > 0
+          ? Number(rawVariantPrice)
+          : Number(product.price);
+
       safeItems.push({
         product: product._id,
         name: product.name,
         image: product.image,
-        price: product.price,
+        price: unitPrice,
         quantity,
-        size: item.size || "One Size",
+        size: selectedSize,
       });
-      subtotal += product.price * quantity;
+      subtotal += unitPrice * quantity;
     }
 
     // Stock is rechecked on the server; production deployments should use a MongoDB transaction for multi-item atomicity.
