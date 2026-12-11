@@ -20,6 +20,14 @@ router.post("/", protect, async (req, res, next) => {
       return res.status(400).json({ message: "Your cart is empty." });
     }
 
+    if (paymentMethod === "ONLINE" && !String(paymentId || "").trim()) {
+      return res
+        .status(400)
+        .json({
+          message: "Online payment must be completed before placing the order.",
+        });
+    }
+
     const requiredFields = [
       "fullName",
       "address",
