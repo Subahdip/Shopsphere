@@ -23,8 +23,7 @@ export default function Cart() {
   const [appliedCode, setAppliedCode] = useState("");
   const [couponMsg, setCouponMsg] = useState("");
 
-  const FREE_SHIPPING_MIN = 2500;
-  const shipping = subtotal === 0 || subtotal >= FREE_SHIPPING_MIN ? 0 : 99;
+  const shipping = 0;
   const discount = appliedCode === "SPHERE500" && subtotal >= 1999 ? 500 : 0;
   const total = Math.max(0, subtotal + shipping - discount);
   const totalQuantity = items.reduce((sum, item) => sum + item.quantity, 0);
@@ -97,39 +96,15 @@ export default function Cart() {
           <div className="ss-cart-layout">
             {/* LEFT: ITEMS & SHIPPING BAR */}
             <section className="ss-cart-main">
-              {/* Free Shipping Progress Strip */}
+              {/* Free Shipping Strip */}
               <div className="ss-ship-banner">
-                {subtotal >= FREE_SHIPPING_MIN ? (
-                  <div className="ss-ship-done">
-                    <CheckCircle2 size={16} />
-                    <span>
-                      Your order qualifies for{" "}
-                      <strong>FREE Express Delivery</strong>.
-                    </span>
-                  </div>
-                ) : (
-                  <div className="ss-ship-progress-wrap">
-                    <p>
-                      Add{" "}
-                      <strong>
-                        ₹
-                        {(FREE_SHIPPING_MIN - subtotal).toLocaleString("en-IN")}
-                      </strong>{" "}
-                      more to unlock <strong>FREE Shipping</strong>.
-                    </p>
-                    <div className="ss-bar-track">
-                      <div
-                        className="ss-bar-fill"
-                        style={{
-                          width: `${Math.min(
-                            (subtotal / FREE_SHIPPING_MIN) * 100,
-                            100,
-                          )}%`,
-                        }}
-                      />
-                    </div>
-                  </div>
-                )}
+                <div className="ss-ship-done">
+                  <CheckCircle2 size={16} />
+                  <span>
+                    Your order qualifies for{" "}
+                    <strong>FREE Express Delivery</strong> on all items.
+                  </span>
+                </div>
               </div>
 
               {/* Items */}
@@ -282,9 +257,7 @@ export default function Cart() {
 
                   <div className="ss-line">
                     <span>Shipping</span>
-                    <span className={shipping === 0 ? "ss-free-badge" : ""}>
-                      {shipping === 0 ? "FREE" : `₹${shipping}`}
-                    </span>
+                    <span className="ss-free-badge">FREE</span>
                   </div>
                 </div>
 

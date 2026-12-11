@@ -17,6 +17,7 @@ import {
   Smartphone,
   Sparkles,
   Truck,
+  X,
 } from "lucide-react";
 
 import api from "../services/api";
@@ -24,6 +25,21 @@ import { useCart } from "../components/context/CartContext";
 
 const PHONE_REGEX = /^[6-9]\d{9}$/;
 const PINCODE_REGEX = /^[1-9]\d{5}$/;
+
+// Dynamically load Razorpay Checkout SDK
+function loadRazorpayScript() {
+  return new Promise((resolve) => {
+    if (window.Razorpay) {
+      resolve(true);
+      return;
+    }
+    const script = document.createElement("script");
+    script.src = "https://checkout.razorpay.com/v1/checkout.js";
+    script.onload = () => resolve(true);
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
+}
 
 export default function Checkout() {
   const { items, subtotal, clearCart } = useCart();
@@ -44,9 +60,12 @@ export default function Checkout() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const FREE_SHIPPING_MIN = 2500;
-  const shipping = subtotal === 0 || subtotal >= FREE_SHIPPING_MIN ? 0 : 99;
-  const total = subtotal + shipping;
+  // Built-in free sandbox gateway modal (used if Razorpay keys aren't set yet)
+  const [sandboxModalOpen, setSandboxModalOpen] = useState(false);
+  const [sandboxUpiId, setSandboxUpiId] = useState("success@razorpay");
+
+  const shipping = 0;
+  const total = subtotal;
   const totalItems = items.reduce(
     (sum, item) => sum + Number(item.quantity),
     0,
@@ -58,7 +77,6 @@ export default function Checkout() {
     { weekday: "short", day: "numeric", month: "short" },
   );
 
-  // Validate individual field
   const validateSingleField = (name, value) => {
     const trimmed = value.trim();
 
@@ -67,7 +85,6 @@ export default function Checkout() {
       if (trimmed.length < 2) return "Enter at least 2 characters.";
       return "";
     }
-
     if (name === "phone") {
       if (!trimmed) return "Mobile number is required.";
       if (!PHONE_REGEX.test(trimmed)) {
@@ -75,19 +92,16 @@ export default function Checkout() {
       }
       return "";
     }
-
     if (name === "address") {
       if (!trimmed) return "Street address is required.";
       if (trimmed.length < 8)
         return "Please enter complete house/street details.";
       return "";
     }
-
     if (name === "city") {
       if (!trimmed) return "City is required.";
       return "";
     }
-
     if (name === "postalCode") {
       if (!trimmed) return "PIN code is required.";
       if (!PINCODE_REGEX.test(trimmed)) {
@@ -95,11 +109,9 @@ export default function Checkout() {
       }
       return "";
     }
-
     return "";
   };
 
-  // Validate full form before submission or EMI redirect
   const validateForm = () => {
     const nextErrors = {};
     Object.keys(form).forEach((key) => {
@@ -115,7 +127,6 @@ export default function Checkout() {
     const { name } = e.target;
     let { value } = e.target;
 
-    // Enforce numeric-only & max length on mobile and PIN code
     if (name === "phone") {
       value = value.replace(/\D/g, "").slice(0, 10);
     } else if (name === "postalCode") {
@@ -140,7 +151,118 @@ export default function Checkout() {
     }));
   };
 
-  // Submit handler for Online Payment & COD
+  // Finalize order in database after COD or Online Payment succeeds
+  async function finalizeOrder(paymentDetails) {
+    const { data } = await api.post("/orders", {
+      items: items.map((item) => ({
+        productId: item.productId,
+        quantity: Number(item.quantity),
+        size: item.size,
+      })),
+      shippingAddress: {
+        ...form,
+        addressType,
+      },
+      ...paymentDetails,
+    });
+
+    clearCart();
+    navigate(`/orders/${data._id}`, { replace: true });
+  }
+
+  // Launch Razorpay Free Test Gateway (or fallback sandbox modal)
+  async function handleOnlinePayment() {
+    setLoading(true);
+    try {
+      const sdkLoaded = await loadRazorpayScript();
+      const { data: pgOrder } = await api.post("/payments/create-order", {
+        amount: total,
+      });
+
+      if (!sdkLoaded || !pgOrder?.keyId) {
+        setLoading(false);
+        setSandboxModalOpen(true);
+        return;
+      }
+
+      const options = {
+        key: pgOrder.keyId,
+        amount: pgOrder.amount,
+        currency: pgOrder.currency || "INR",
+        name: "ShopSphere",
+        description: `Order for ${totalItems} item(s)`,
+        order_id: pgOrder.orderId,
+        prefill: {
+          name: form.fullName,
+          contact: `+91${form.phone}`,
+        },
+        theme: {
+          color: "#0f172a",
+        },
+        handler: async function (response) {
+          try {
+            setLoading(true);
+            await api.post("/payments/verify", response);
+            await finalizeOrder({
+              paymentMethod: "ONLINE",
+              paymentChannel: onlineChannel,
+              paymentId: response.razorpay_payment_id,
+              isPaid: true,
+            });
+          } catch (err) {
+            setError(
+              err.response?.data?.message ||
+                "Payment captured, but order creation failed.",
+            );
+            setLoading(false);
+          }
+        },
+        modal: {
+          ondismiss: function () {
+            setLoading(false);
+          },
+        },
+      };
+
+      const rzp = new window.Razorpay(options);
+      rzp.on("payment.failed", function (resp) {
+        setError(
+          resp.error?.description || "Payment failed. Please try again.",
+        );
+        setLoading(false);
+      });
+      rzp.open();
+    } catch (err) {
+      // If /payments/create-order isn't wired yet on backend, open built-in Sandbox Modal
+      setLoading(false);
+      setSandboxModalOpen(true);
+    }
+  }
+
+  // Confirm simulated sandbox payment
+  async function confirmSandboxPayment(e) {
+    e.preventDefault();
+    setSandboxModalOpen(false);
+    setLoading(true);
+    setError("");
+
+    try {
+      await finalizeOrder({
+        paymentMethod: "ONLINE",
+        paymentChannel: onlineChannel,
+        paymentId: `pay_test_${Date.now()}`,
+        isPaid: true,
+      });
+    } catch (err) {
+      setError(
+        err.response?.data?.message ||
+          "Unable to complete order. Ensure backend allows ONLINE paymentMethod.",
+      );
+      setLoading(false);
+    }
+  }
+
+  // Main form submit
   async function submit(e) {
     e.preventDefault();
     setError("");
@@ -162,25 +284,17 @@ export default function Checkout() {
       return;
     }
 
+    if (selectedPayment === "ONLINE") {
+      await handleOnlinePayment();
+      return;
+    }
+
+    // Cash on Delivery
     setLoading(true);
-
     try {
-      const { data } = await api.post("/orders", {
-        items: items.map((item) => ({
-          productId: item.productId,
-          quantity: Number(item.quantity),
-          size: item.size,
-        })),
-        shippingAddress: {
-          ...form,
-          addressType,
-        },
-        paymentMethod: selectedPayment, // "ONLINE" or "COD"
-        paymentChannel: selectedPayment === "ONLINE" ? onlineChannel : "COD",
+      await finalizeOrder({
+        paymentMethod: "COD",
       });
-
-      clearCart();
-      navigate(`/orders/${data._id}`, { replace: true });
     } catch (err) {
       setError(
         err.response?.data?.message ||
@@ -191,7 +305,7 @@ export default function Checkout() {
     }
   }
 
-  // Navigate to separate EMI calculator portal
+  // External EMI Calculator redirect
   function handleBuyWithEMI() {
     setError("");
 
@@ -235,7 +349,6 @@ export default function Checkout() {
       const emiUrl = new URL(
         import.meta.env.VITE_EMI_URL || "https://shopshere-uedt.vercel.app/",
       );
-
       emiUrl.searchParams.set("cart", JSON.stringify(cartData));
       window.location.href = emiUrl.toString();
     } catch (err) {
@@ -461,7 +574,7 @@ export default function Checkout() {
               </div>
 
               <div className="ss-pay-options">
-                {/* 1. ONLINE PAYMENT */}
+                {/* 1. ONLINE PAYMENT (RAZORPAY / SANDBOX) */}
                 <div
                   className={`ss-pay-card ${
                     selectedPayment === "ONLINE" ? "selected" : ""
@@ -481,7 +594,7 @@ export default function Checkout() {
                     <div className="ss-pay-row">
                       <strong>Online Payment (UPI / Cards / NetBanking)</strong>
                       <span className="ss-pay-badge ss-badge-green">
-                        INSTANT CONFIRMATION
+                        RAZORPAY GATEWAY
                       </span>
                     </div>
                     <span>
@@ -602,7 +715,7 @@ export default function Checkout() {
                 className="ss-co-dark-btn ss-co-submit-btn"
               >
                 {loading ? (
-                  "Processing order..."
+                  "Processing..."
                 ) : selectedPayment === "EMI" ? (
                   <>
                     Proceed to Pay with EMI <ArrowUpRight size={18} />
@@ -685,18 +798,8 @@ export default function Checkout() {
 
                 <div className="ss-co-line">
                   <span>Delivery Charges</span>
-                  <span className={shipping === 0 ? "ss-co-free" : ""}>
-                    {shipping === 0 ? "FREE" : `₹${shipping}`}
-                  </span>
+                  <span className="ss-co-free">FREE</span>
                 </div>
-
-                {subtotal > 0 && subtotal < FREE_SHIPPING_MIN && (
-                  <p className="ss-co-ship-tip">
-                    Add ₹
-                    {(FREE_SHIPPING_MIN - subtotal).toLocaleString("en-IN")}{" "}
-                    more in cart for free delivery.
-                  </p>
-                )}
 
                 <div className="ss-co-total">
                   <div>
@@ -725,6 +828,81 @@ export default function Checkout() {
           </aside>
         </div>
       </div>
+
+      {/* BUILT-IN FREE SANDBOX PAYMENT MODAL (FALLBACK WHEN RAZORPAY KEYS AREN'T SET) */}
+      {sandboxModalOpen && (
+        <div
+          className="ss-pg-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="ss-pg-title"
+        >
+          <div className="ss-pg-modal">
+            <div className="ss-pg-head">
+              <div>
+                <span className="ss-pg-badge">TEST SANDBOX GATEWAY</span>
+                <h3 id="ss-pg-title">ShopSphere Secure Pay</h3>
+              </div>
+              <button
+                type="button"
+                className="ss-pg-close"
+                onClick={() => setSandboxModalOpen(false)}
+                aria-label="Close payment window"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="ss-pg-amount-bar">
+              <span>Payable Amount ({onlineChannel})</span>
+              <strong>₹{total.toLocaleString("en-IN")}</strong>
+            </div>
+
+            <form className="ss-pg-body" onSubmit={confirmSandboxPayment}>
+              <label className="ss-co-field">
+                <span>
+                  {onlineChannel === "UPI"
+                    ? "Test UPI ID"
+                    : onlineChannel === "CARD"
+                      ? "Test Card Number"
+                      : "Select Demo Bank"}
+                </span>
+                {onlineChannel === "NETBANKING" ? (
+                  <select defaultValue="HDFC">
+                    <option value="HDFC">HDFC Bank (Test)</option>
+                    <option value="SBI">State Bank of India (Test)</option>
+                    <option value="ICICI">ICICI Bank (Test)</option>
+                  </select>
+                ) : (
+                  <input
+                    type="text"
+                    required
+                    value={
+                      onlineChannel === "UPI"
+                        ? sandboxUpiId
+                        : "4111 1111 1111 1111"
+                    }
+                    onChange={(e) => setSandboxUpiId(e.target.value)}
+                  />
+                )}
+              </label>
+
+              <p className="ss-pg-hint">
+                Running in free test mode — no real money is deducted. Add{" "}
+                <code>RAZORPAY_KEY_ID</code> on your backend to launch the
+                official Razorpay popup.
+              </p>
+
+              <button type="submit" className="ss-co-dark-btn ss-pg-pay-btn">
+                <Lock size={15} />
+                <span>
+                  Simulate Successful Payment · ₹{total.toLocaleString("en-IN")}
+                </span>
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

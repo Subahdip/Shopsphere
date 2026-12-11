@@ -1,4 +1,4 @@
-
+import React, { useState } from "react";
 import {
   ShoppingBag,
   ArrowLeft,
@@ -6,6 +6,8 @@ import {
   User,
   LogOut,
   LogIn,
+  Menu,
+  X,
 } from "lucide-react";
 
 export default function Navbar({
@@ -18,6 +20,8 @@ export default function Navbar({
   onNavigateCalculator,
   onNavigateHowItWorks,
 }) {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
   const scrollToSection = (id) => {
     const section = document.getElementById(id);
 
@@ -30,6 +34,7 @@ export default function Navbar({
   };
 
   const handleCalculator = () => {
+    setMobileMenuOpen(false);
     if (onNavigateCalculator) {
       onNavigateCalculator();
     } else {
@@ -38,6 +43,7 @@ export default function Navbar({
   };
 
   const handleHowItWorks = () => {
+    setMobileMenuOpen(false);
     if (onNavigateHowItWorks) {
       onNavigateHowItWorks();
     } else {
@@ -49,17 +55,19 @@ export default function Navbar({
     if (window.history.length > 1) {
       window.history.back();
     } else {
-      window.location.href = `${import.meta.env.VITE_CLIENT_URL || "https://shopshere-pi.vercel.app"}/cart`;
+      window.location.href = `${
+        import.meta.env.VITE_CLIENT_URL || "https://shopshere-pi.vercel.app"
+      }/cart`;
     }
   };
 
   const hasDetails = Boolean(
     userProfile &&
-      userProfile.fullName &&
-      userProfile.email &&
-      userProfile.pan &&
-      userProfile.aadhar &&
-      userProfile.bankAccountNo
+    userProfile.fullName &&
+    userProfile.email &&
+    userProfile.pan &&
+    userProfile.aadhar &&
+    userProfile.bankAccountNo,
   );
 
   return (
@@ -69,7 +77,6 @@ export default function Navbar({
       </div>
 
       <header className="navbar">
-
         {/* Brand */}
         <button
           type="button"
@@ -82,39 +89,31 @@ export default function Navbar({
 
         {/* Navigation */}
         <nav className="nav-center" aria-label="Main navigation">
-
-          <button
-            type="button"
-            onClick={handleCalculator}
-          >
+          <button type="button" onClick={handleCalculator}>
             EMI Calculator
           </button>
 
-          <button
-            type="button"
-            onClick={handleHowItWorks}
-          >
+          <button type="button" onClick={handleHowItWorks}>
             How it works
           </button>
 
           <a
-            href={`${import.meta.env.VITE_CLIENT_URL || "https://shopshere-pi.vercel.app"}/my-emi-applications`}
+            href={`${
+              import.meta.env.VITE_CLIENT_URL ||
+              "https://shopshere-pi.vercel.app"
+            }/my-emi-applications`}
             className="emi-nav-apps-link"
           >
             My EMI Applications
           </a>
-
         </nav>
 
         {/* Right navigation */}
         <div className="nav-right">
-
           {/* My Details */}
           <button
             type="button"
-            className={`my-details-nav-btn ${
-              hasDetails ? "verified" : ""
-            }`}
+            className={`my-details-nav-btn ${hasDetails ? "verified" : ""}`}
             onClick={onOpenDetails}
             aria-label="View My Details"
             title="View or Complete My Details"
@@ -155,7 +154,11 @@ export default function Navbar({
               onClick={onSignOut}
               title={`Signed in as ${authUser.email || "user"} — Sign out`}
             >
-              <span>{authUser.displayName?.split(" ")[0] || authUser.email?.split("@")[0] || "Account"}</span>
+              <span>
+                {authUser.displayName?.split(" ")[0] ||
+                  authUser.email?.split("@")[0] ||
+                  "Account"}
+              </span>
               <LogOut size={14} strokeWidth={1.8} />
             </button>
           ) : (
@@ -192,7 +195,43 @@ export default function Navbar({
             <span>EMI</span>
           </button>
 
+          {/* Mobile Menu Toggle */}
+          <button
+            type="button"
+            className="emi-mobile-toggle"
+            onClick={() => setMobileMenuOpen((prev) => !prev)}
+            aria-label={
+              mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"
+            }
+            aria-expanded={mobileMenuOpen}
+          >
+            {mobileMenuOpen ? <X size={19} /> : <Menu size={19} />}
+          </button>
         </div>
+
+        {/* Mobile Dropdown Drawer */}
+        {mobileMenuOpen && (
+          <div className="emi-mobile-drawer">
+            <button type="button" onClick={handleCalculator}>
+              EMI Calculator
+            </button>
+
+            <button type="button" onClick={handleHowItWorks}>
+              How it works
+            </button>
+
+            <a
+              href={`${
+                import.meta.env.VITE_CLIENT_URL ||
+                "https://shopshere-pi.vercel.app"
+              }/my-emi-applications`}
+              className="emi-nav-apps-link"
+              onClick={() => setMobileMenuOpen(false)}
+            >
+              My EMI Applications
+            </a>
+          </div>
+        )}
       </header>
     </>
   );

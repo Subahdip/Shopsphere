@@ -22,6 +22,7 @@ import {
 
 import api from "../services/api";
 import ProductCard from "../components/ProductCard";
+import ChristmasBanner from "../components/ChristmasBanner";
 
 const HERO_SLIDES = [
   {
@@ -266,7 +267,8 @@ export default function Home() {
             ))}
           </div>
         </div>
-
+        {/* ChristmasBanner EVENT & COUPON BAR */}
+        <ChristmasBanner promoCode="SPHERE500" />
         {/* MINI EVENT & COUPON BAR */}
         <div className="ss-offer-ribbon">
           <div className="ss-ribbon-item">
@@ -285,7 +287,7 @@ export default function Home() {
           <div className="ss-ribbon-item">
             <Truck size={15} />
             <span>
-              <strong>Free Express Shipping</strong> above ₹2,500
+              <strong>Free Express Shipping</strong> on all orders
             </span>
           </div>
         </div>
@@ -391,7 +393,7 @@ export default function Home() {
           <Truck size={20} />
           <div>
             <strong>Fast Dispatch</strong>
-            <span>Free shipping above ₹2,500</span>
+            <span>Free shipping on all orders</span>
           </div>
         </div>
         <div className="ss-trust-item">

@@ -75,7 +75,7 @@ export default function Navbar() {
 
           <div className="ss-top-perks">
             <span>
-              <Truck size={13} /> Free Express Delivery over ₹2,500
+              <Truck size={13} /> Free Express Delivery on all orders.
             </span>
             <span className="ss-top-sep">|</span>
             <span>

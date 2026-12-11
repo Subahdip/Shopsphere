@@ -267,11 +267,11 @@ export default function ProductDetails() {
                   <strong>
                     {qualifiesFreeShipping
                       ? "FREE Express Delivery"
-                      : "Standard Delivery (₹99 — Free above ₹2,500)"}
+                      : "Standard Delivery (Free for all orders)"}
                   </strong>
                   <span>
                     Estimated delivery by <b>{estDelivery}</b> · Cash on
-                    Delivery & EMI available
+                    Delivery , Online Payments & EMI available
                   </span>
                 </div>
               </div>

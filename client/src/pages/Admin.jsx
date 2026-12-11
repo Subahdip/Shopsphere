@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   ChevronRight,
   ClipboardList,
+  Download,
   Image as ImageIcon,
   IndianRupee,
   Package,
@@ -25,6 +26,7 @@ import {
 } from "lucide-react";
 
 import api from "../services/api";
+import { downloadAdminOrderBillPdf } from "../utils/generateOrderPdf";
 
 const blank = {
   name: "",
@@ -818,52 +820,99 @@ export default function Admin() {
                   <th>ORDER / CUSTOMER</th>
                   <th>TOTAL</th>
                   <th>PAYMENT</th>
-                  <th className="ss-th-right">FULFILMENT STATUS</th>
+                  <th className="ss-th-right">BILL & STATUS</th>
                 </tr>
               </thead>
 
               <tbody>
-                {visibleOrders.map((o) => (
-                  <tr key={o._id}>
-                    <td>
-                      <div className="ss-ord-cust">
-                        <div className="ss-ord-avatar">
-                          {(o.user?.name || "C").charAt(0).toUpperCase()}
+                {visibleOrders.map((o) => {
+                  const isPaid = o.isPaid || o.paymentStatus === "paid";
+                  return (
+                    <tr key={o._id}>
+                      <td>
+                        <div className="ss-ord-cust">
+                          <div className="ss-ord-avatar">
+                            {(
+                              o.shippingAddress?.fullName ||
+                              o.user?.name ||
+                              "C"
+                            )
+                              .charAt(0)
+                              .toUpperCase()}
+                          </div>
+                          <div>
+                            <strong>#{o._id.slice(-7).toUpperCase()}</strong>
+                            <span>
+                              {o.shippingAddress?.fullName ||
+                                o.user?.name ||
+                                "Customer"}
+                            </span>
+                            <small>
+                              {[
+                                o.shippingAddress?.city,
+                                o.shippingAddress?.postalCode,
+                                o.shippingAddress?.phone
+                                  ? `+91 ${o.shippingAddress.phone}`
+                                  : "",
+                              ]
+                                .filter(Boolean)
+                                .join(" · ") || o.user?.email}
+                            </small>
+                          </div>
                         </div>
-                        <div>
-                          <strong>#{o._id.slice(-7).toUpperCase()}</strong>
-                          <span>{o.user?.name || "Customer"}</span>
-                          {o.user?.email && <small>{o.user.email}</small>}
+                      </td>
+
+                      <td className="ss-tbl-price">{money(o.total)}</td>
+
+                      <td>
+                        <span className="ss-pay-chip">
+                          {formatPaymentLabel(o.paymentMethod)}
+                        </span>
+                        <div
+                          style={{
+                            fontSize: "11px",
+                            marginTop: "4px",
+                            fontWeight: 700,
+                            color: isPaid ? "#059669" : "#b45309",
+                          }}
+                        >
+                          {isPaid ? "Paid" : "Pending"}
                         </div>
-                      </div>
-                    </td>
+                      </td>
 
-                    <td className="ss-tbl-price">{money(o.total)}</td>
+                      <td className="ss-th-right">
+                        <div className="ss-ord-right-controls">
+                          <button
+                            type="button"
+                            className="ss-bill-pdf-btn"
+                            onClick={() => downloadAdminOrderBillPdf(o)}
+                            title={`Download Customer Bill PDF for #${o._id
+                              .slice(-7)
+                              .toUpperCase()}`}
+                          >
+                            <Download size={13} />
+                            <span>Bill PDF</span>
+                          </button>
 
-                    <td>
-                      <span className="ss-pay-chip">
-                        {formatPaymentLabel(o.paymentMethod)}
-                      </span>
-                    </td>
-
-                    <td className="ss-th-right">
-                      <select
-                        className={`ss-status-sel ss-st-${String(o.status)
-                          .toLowerCase()
-                          .replace(/[^a-z]+/g, "-")}`}
-                        value={o.status}
-                        onChange={(e) => status(o._id, e.target.value)}
-                        aria-label={`Status for order ${o._id}`}
-                      >
-                        <option>Placed</option>
-                        <option>Processing</option>
-                        <option>Shipped</option>
-                        <option>Delivered</option>
-                        <option>Cancelled</option>
-                      </select>
-                    </td>
-                  </tr>
-                ))}
+                          <select
+                            className={`ss-status-sel ss-st-${String(o.status)
+                              .toLowerCase()
+                              .replace(/[^a-z]+/g, "-")}`}
+                            value={o.status}
+                            onChange={(e) => status(o._id, e.target.value)}
+                            aria-label={`Status for order ${o._id}`}
+                          >
+                            <option>Placed</option>
+                            <option>Processing</option>
+                            <option>Shipped</option>
+                            <option>Delivered</option>
+                            <option>Cancelled</option>
+                          </select>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
 
                 {!visibleOrders.length && (
                   <tr>

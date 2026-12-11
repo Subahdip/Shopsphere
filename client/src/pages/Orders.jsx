@@ -6,10 +6,11 @@ import {
   ArrowRight,
   CalendarDays,
   Check,
-  CheckCircle2,
   ChevronRight,
   Copy,
   CreditCard,
+  Download,
+  FileText,
   MapPin,
   Package,
   ReceiptText,
@@ -21,6 +22,7 @@ import {
   XCircle,
 } from "lucide-react";
 import api from "../services/api";
+import { downloadOrderInvoicePdf } from "../utils/generateOrderPdf";
 
 const money = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
@@ -268,69 +270,112 @@ export function OrderConfirmation() {
                 )}
               </section>
 
-              {/* RIGHT: SUMMARY & ACTIONS */}
-              <aside className="ss-ord-card ss-conf-summary">
-                <h2>Order Summary</h2>
-
-                <div className="ss-summary-rows">
-                  <div className="ss-sum-row">
-                    <span>
-                      <ReceiptText size={15} /> Status
-                    </span>
-                    <strong className="ss-status-text">{order.status}</strong>
+              {/* RIGHT: SUMMARY, PDF INVOICE & ACTIONS */}
+              <aside className="ss-conf-side-stack">
+                {/* PDF INVOICE DOWNLOAD SECTION */}
+                <div className="ss-pdf-card">
+                  <div className="ss-pdf-head">
+                    <div className="ss-pdf-ico">
+                      <FileText size={20} />
+                    </div>
+                    <div>
+                      <span className="ss-pdf-kicker">OFFICIAL RECEIPT</span>
+                      <h3>Order Invoice (PDF)</h3>
+                    </div>
                   </div>
 
-                  <div className="ss-sum-row">
-                    <span>
-                      <CreditCard size={15} /> Payment
-                    </span>
-                    <strong>{formatPayment(order.paymentMethod)}</strong>
-                  </div>
+                  <p className="ss-pdf-desc">
+                    Download a complete PDF copy containing your itemized bill,
+                    delivery address, and payment summary.
+                  </p>
 
-                  {order.createdAt && (
+                  <button
+                    type="button"
+                    className="ss-pdf-download-btn"
+                    onClick={() => downloadOrderInvoicePdf(order)}
+                  >
+                    <Download size={16} />
+                    <span>Download Invoice PDF</span>
+                  </button>
+                </div>
+
+                {/* SUMMARY CARD */}
+                <div className="ss-ord-card ss-conf-summary">
+                  <h2>Order Summary</h2>
+
+                  <div className="ss-summary-rows">
                     <div className="ss-sum-row">
                       <span>
-                        <CalendarDays size={15} /> Placed On
+                        <ReceiptText size={15} /> Status
                       </span>
-                      <strong>
-                        {new Date(order.createdAt).toLocaleDateString("en-IN", {
-                          day: "numeric",
-                          month: "short",
-                          year: "numeric",
-                        })}
+                      <strong className="ss-status-text">{order.status}</strong>
+                    </div>
+
+                    <div className="ss-sum-row">
+                      <span>
+                        <CreditCard size={15} /> Payment
+                      </span>
+                      <strong>{formatPayment(order.paymentMethod)}</strong>
+                    </div>
+
+                    <div className="ss-sum-row">
+                      <span>
+                        <Truck size={15} /> Delivery
+                      </span>
+                      <strong className="ss-free-delivery-txt">
+                        FREE (₹0)
                       </strong>
                     </div>
-                  )}
-                </div>
 
-                <div className="ss-conf-total-box">
-                  <div>
-                    <strong>Total Amount</strong>
+                    {order.createdAt && (
+                      <div className="ss-sum-row">
+                        <span>
+                          <CalendarDays size={15} /> Placed On
+                        </span>
+                        <strong>
+                          {new Date(order.createdAt).toLocaleDateString(
+                            "en-IN",
+                            {
+                              day: "numeric",
+                              month: "short",
+                              year: "numeric",
+                            },
+                          )}
+                        </strong>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="ss-conf-total-box">
+                    <div>
+                      <strong>Total Amount</strong>
+                      <span>
+                        {order.paymentMethod === "COD"
+                          ? "Payable upon delivery"
+                          : "Inclusive of applicable taxes"}
+                      </span>
+                    </div>
+                    <strong>{money(order.total)}</strong>
+                  </div>
+
+                  <div className="ss-conf-btns">
+                    <Link to="/orders" className="ss-ord-dark-btn ss-full-btn">
+                      <span>View All Orders</span>
+                      <ArrowRight size={16} />
+                    </Link>
+
+                    <Link to="/shop" className="ss-ord-light-btn ss-full-btn">
+                      Continue Shopping
+                    </Link>
+                  </div>
+
+                  <div className="ss-conf-note">
+                    <ShieldCheck size={15} />
                     <span>
-                      {order.paymentMethod === "COD"
-                        ? "Payable upon delivery"
-                        : "Inclusive of applicable taxes"}
+                      Save your Order Reference ID or PDF invoice for warranty
+                      claims.
                     </span>
                   </div>
-                  <strong>{money(order.total)}</strong>
-                </div>
-
-                <div className="ss-conf-btns">
-                  <Link to="/orders" className="ss-ord-dark-btn ss-full-btn">
-                    <span>View All Orders</span>
-                    <ArrowRight size={16} />
-                  </Link>
-
-                  <Link to="/shop" className="ss-ord-light-btn ss-full-btn">
-                    Continue Shopping
-                  </Link>
-                </div>
-
-                <div className="ss-conf-note">
-                  <ShieldCheck size={15} />
-                  <span>
-                    Save your Order Reference ID for support or warranty claims.
-                  </span>
                 </div>
               </aside>
             </div>
@@ -413,12 +458,12 @@ export function MyOrders() {
         <header className="ss-orders-hero">
           <div>
             <span className="ss-conf-kicker">
-              <ShoppingBag size={13} /> ORDER HISTORY & TRACKING
+              <ShoppingBag size={13} /> ORDER HISTORY & INVOICES
             </span>
             <h1>Your Orders</h1>
             <p>
-              Track active shipments, review past purchases, and view order
-              receipts.
+              Track active shipments, download PDF invoices, and review past
+              purchases.
             </p>
           </div>
 
@@ -494,7 +539,7 @@ export function MyOrders() {
           <section className="ss-orders-stack">
             {filteredOrders.map((o) => (
               <article className="ss-order-box" key={o._id}>
-                {/* Amazon/Flipkart-Style Metadata Top Header */}
+                {/* Metadata Top Header */}
                 <div className="ss-order-box-header">
                   <div className="ss-order-meta-group">
                     <div>
@@ -559,9 +604,20 @@ export function MyOrders() {
                     ))}
                   </div>
 
+                  {/* Action Buttons: PDF Download + View Details */}
                   <div className="ss-order-box-actions">
+                    <button
+                      type="button"
+                      className="ss-pdf-mini-btn"
+                      onClick={() => downloadOrderInvoicePdf(o)}
+                      title="Download PDF Invoice"
+                    >
+                      <Download size={15} />
+                      <span>Invoice PDF</span>
+                    </button>
+
                     <Link to={`/orders/${o._id}`} className="ss-view-ord-btn">
-                      <span>Track & View Details</span>
+                      <span>View Details</span>
                       <ArrowRight size={15} />
                     </Link>
                   </div>
@@ -608,8 +664,8 @@ export function MyOrders() {
         <div className="ss-ord-help-strip">
           <Truck size={18} />
           <p>
-            <strong>Need help with delivery or returns?</strong> Open any order
-            above to copy your Order Reference ID for quick assistance.
+            <strong>Need an official receipt?</strong> Click <b>Invoice PDF</b>{" "}
+            on any order above to save a copy to your device.
           </p>
         </div>
       </div>
